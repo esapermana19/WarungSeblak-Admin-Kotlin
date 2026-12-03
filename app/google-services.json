@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "164482914913",
+    "project_id": "warung-seblak-notif",
+    "storage_bucket": "warung-seblak-notif.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:164482914913:android:29ce4154ad0b7152bd6820",
+        "android_client_info": {
+          "package_name": "com.warungseblak.admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGUEBs1V44YRpKfjR0PqCXBdmNDrhOan8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

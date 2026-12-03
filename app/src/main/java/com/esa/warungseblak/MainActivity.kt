@@ -1,0 +1,81 @@
+package com.esa.warungseblak
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import com.esa.warungseblak.fcm.OrderMessagingService
+import com.esa.warungseblak.ui.screens.MainScaffold
+import com.esa.warungseblak.ui.screens.SetupPinScreen
+import com.esa.warungseblak.ui.theme.WarungSeblakTheme
+
+class MainActivity : ComponentActivity() {
+
+    private var deepLinkTrxId by mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        deepLinkTrxId = intent?.getStringExtra(OrderMessagingService.EXTRA_TRX_ID)
+
+        val app = application as WarungApp
+
+        setContent {
+            WarungSeblakTheme(dynamicColor = false) {
+                var isLoggedIn by remember { mutableStateOf(app.prefsManager.isLoggedIn()) }
+
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { /* User decision handled by OS */ }
+
+                LaunchedEffect(isLoggedIn) {
+                    if (isLoggedIn) {
+                        app.subscribeOrdersTopic()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                this@MainActivity,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (!granted) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
+                    }
+                }
+
+                if (isLoggedIn) {
+                    MainScaffold(
+                        deepLinkTrxId = deepLinkTrxId,
+                        onDeepLinkConsumed = { deepLinkTrxId = null },
+                        onLogout = { isLoggedIn = false }
+                    )
+                } else {
+                    SetupPinScreen(
+                        onLoginSuccess = { isLoggedIn = true }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val trxId = intent.getStringExtra(OrderMessagingService.EXTRA_TRX_ID)
+        if (!trxId.isNullOrBlank()) {
+            deepLinkTrxId = trxId
+        }
+    }
+}
