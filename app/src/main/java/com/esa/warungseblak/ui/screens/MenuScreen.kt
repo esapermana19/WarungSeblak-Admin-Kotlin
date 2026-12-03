@@ -229,6 +229,7 @@ private fun MenuItemCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val imageModel = resolveMenuImageModel(item.img)
             Box(
                 modifier = Modifier
                     .size(56.dp)
@@ -237,9 +238,9 @@ private fun MenuItemCard(
                     .border(1.dp, WarungBorder, RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                if (item.img.startsWith("http")) {
+                if (imageModel != null) {
                     AsyncImage(
-                        model = item.img,
+                        model = imageModel,
                         contentDescription = item.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -295,5 +296,15 @@ private fun MenuItemCard(
                 )
             )
         }
+    }
+}
+
+fun resolveMenuImageModel(img: String): String? {
+    val trimmed = img.trim()
+    if (trimmed.isBlank()) return null
+    return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+        trimmed
+    } else {
+        "file:///android_asset/${trimmed.trimStart('/')}"
     }
 }

@@ -189,6 +189,7 @@ fun MenuFormScreen(
                                 .border(1.dp, WarungBorder, RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center
                         ) {
+                            val existingModel = editingItem?.img?.let { resolveMenuImageModel(it) }
                             when {
                                 selectedImageUri != null -> {
                                     AsyncImage(
@@ -198,10 +199,10 @@ fun MenuFormScreen(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
-                                editingItem?.img?.startsWith("http") == true -> {
+                                existingModel != null -> {
                                     AsyncImage(
-                                        model = editingItem.img,
-                                        contentDescription = editingItem.name,
+                                        model = existingModel,
+                                        contentDescription = editingItem?.name,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )

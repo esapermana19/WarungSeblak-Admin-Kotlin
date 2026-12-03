@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.esa.warungseblak.fcm.OrderMessagingService
 import com.esa.warungseblak.ui.screens.MainScaffold
 import com.esa.warungseblak.ui.screens.SetupPinScreen
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
     private var deepLinkTrxId by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         deepLinkTrxId = intent?.getStringExtra(OrderMessagingService.EXTRA_TRX_ID)

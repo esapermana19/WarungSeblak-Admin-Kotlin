@@ -39,6 +39,13 @@ object Formatters {
         return isoDateFormat.format(cal.time)
     }
 
+    fun epochMillisToIsoDate(millis: Long): String {
+        val utcFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        return utcFormat.format(java.util.Date(millis))
+    }
+
     fun parseItemsJson(itemsJson: String): List<TransactionItem> {
         return try {
             val type = object : TypeToken<List<TransactionItem>>() {}.type
