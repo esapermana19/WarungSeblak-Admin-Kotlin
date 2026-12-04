@@ -46,8 +46,10 @@ class MainActivity : ComponentActivity() {
                     if (isLoggedIn) {
                         if (app.prefsManager.isStoreOpen()) {
                             app.subscribeOrdersTopic()
+                            app.startStoreMonitorService()
                         } else {
                             app.unsubscribeOrdersTopic()
+                            app.stopStoreMonitorService()
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             val granted = ContextCompat.checkSelfPermission(

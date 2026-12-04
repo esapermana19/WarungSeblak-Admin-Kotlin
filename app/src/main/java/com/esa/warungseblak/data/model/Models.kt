@@ -66,6 +66,12 @@ data class CreateOrderResult(
     val status: String = "Menunggu"
 )
 
+data class OrderStatusData(
+    val trx_id: String = "",
+    val status: String = "",
+    val updated_at: String = ""
+)
+
 data class TopItem(
     val name: String = "",
     val qty: Int = 0,

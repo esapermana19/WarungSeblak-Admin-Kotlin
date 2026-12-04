@@ -4,6 +4,7 @@ import com.esa.warungseblak.data.model.ApiResponse
 import com.esa.warungseblak.data.model.CreateOrderRequest
 import com.esa.warungseblak.data.model.CreateOrderResult
 import com.esa.warungseblak.data.model.MenuItem
+import com.esa.warungseblak.data.model.OrderStatusData
 import com.esa.warungseblak.data.model.ReportData
 import com.esa.warungseblak.data.model.SaveMenuItemPayload
 import com.esa.warungseblak.data.model.StoreSettings
@@ -99,6 +100,15 @@ class AppsScriptClient {
         return executeGet(
             baseUrl = baseUrl,
             params = mapOf("action" to "getAdminSettings", "pin" to pin),
+            responseType = type
+        )
+    }
+
+    suspend fun getOrderStatus(baseUrl: String, trxId: String): Result<OrderStatusData> {
+        val type = object : TypeToken<ApiResponse<OrderStatusData>>() {}.type
+        return executeGet(
+            baseUrl = baseUrl,
+            params = mapOf("action" to "getOrderStatus", "trx_id" to trxId),
             responseType = type
         )
     }

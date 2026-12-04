@@ -3,6 +3,7 @@ package com.esa.warungseblak.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkManager
 import com.esa.warungseblak.WarungApp
 import com.esa.warungseblak.data.model.ContractConstants
 import com.esa.warungseblak.data.model.CreateOrderItem
@@ -173,6 +174,7 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
             val result = app.apiClient.updateOrderStatus(url, pin, trxId, newStatus)
             result.fold(
                 onSuccess = {
+                    WorkManager.getInstance(app).cancelUniqueWork("reminder_$trxId")
                     _uiState.update { state ->
                         val updatedList = state.orders.map {
                             if (it.trx_id == trxId) it.copy(status = newStatus) else it

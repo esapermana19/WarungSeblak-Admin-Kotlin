@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.esa.warungseblak.WarungApp
 import com.esa.warungseblak.ui.components.ErrorBanner
+import com.esa.warungseblak.ui.components.FilterChipPill
 import com.esa.warungseblak.ui.components.FlatCard
 import com.esa.warungseblak.ui.theme.StatusDoneBg
 import com.esa.warungseblak.ui.theme.StatusDoneText
@@ -84,6 +85,7 @@ fun SettingsScreen(
     var waNumber by remember { mutableStateOf("") }
     var deliveryNote by remember { mutableStateOf("") }
     var isStoreOpen by remember { mutableStateOf(app.prefsManager.isStoreOpen()) }
+    var reminderInterval by remember { mutableStateOf(app.prefsManager.getReminderIntervalMinutes()) }
     var openHours by remember { mutableStateOf("10:00 - 21:00") }
     var newPin by remember { mutableStateOf("") }
     var apiUrl by remember { mutableStateOf(state.apiUrl) }
@@ -250,6 +252,27 @@ fun SettingsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Interval Pengingat Pesanan",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = WarungTextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 5, 10).forEach { minutes ->
+                            FilterChipPill(
+                                label = "$minutes Menit",
+                                selected = reminderInterval == minutes,
+                                onClick = {
+                                    reminderInterval = minutes
+                                    app.prefsManager.setReminderIntervalMinutes(minutes)
+                                }
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
                     HorizontalDivider(color = WarungBorder, thickness = 1.dp)
@@ -420,6 +443,7 @@ fun SettingsScreen(
 
             OutlinedButton(
                 onClick = {
+                    app.stopStoreMonitorService()
                     app.unsubscribeOrdersTopic()
                     app.prefsManager.clearSession()
                     onLogout()

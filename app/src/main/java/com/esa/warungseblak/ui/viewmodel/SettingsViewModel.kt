@@ -51,6 +51,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     if (!isOpenBool) {
                         WorkManager.getInstance(app).cancelAllWork()
                         app.unsubscribeOrdersTopic()
+                        app.stopStoreMonitorService()
+                    } else {
+                        app.subscribeOrdersTopic()
+                        app.startStoreMonitorService()
                     }
                     _uiState.update { it.copy(settings = data, isLoading = false) }
                 },
@@ -70,9 +74,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         app.prefsManager.setStoreOpen(isOpen)
         if (isOpen) {
             app.subscribeOrdersTopic()
+            app.startStoreMonitorService()
         } else {
             WorkManager.getInstance(app).cancelAllWork()
             app.unsubscribeOrdersTopic()
+            app.stopStoreMonitorService()
         }
         val current = _uiState.value.settings
         saveSettings(
@@ -105,9 +111,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         app.prefsManager.setStoreOpen(isOpen)
         if (isOpen) {
             app.subscribeOrdersTopic()
+            app.startStoreMonitorService()
         } else {
             WorkManager.getInstance(app).cancelAllWork()
             app.unsubscribeOrdersTopic()
+            app.stopStoreMonitorService()
         }
 
         val isOpenStr = if (isOpen) "true" else "false"

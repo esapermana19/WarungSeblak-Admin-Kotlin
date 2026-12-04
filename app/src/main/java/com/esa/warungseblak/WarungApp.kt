@@ -3,13 +3,16 @@ package com.esa.warungseblak
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.esa.warungseblak.data.local.PrefsManager
 import com.esa.warungseblak.data.model.ContractConstants
 import com.esa.warungseblak.data.remote.AppsScriptClient
+import com.esa.warungseblak.fcm.StoreMonitorService
 import com.google.firebase.Firebase
 import com.google.firebase.messaging.messaging
 import kotlinx.coroutines.channels.BufferOverflow
@@ -38,11 +41,19 @@ class WarungApp : Application() {
     private val _fcmStatus = MutableStateFlow("Menghubungkan FCM...")
     val fcmStatus: StateFlow<String> = _fcmStatus.asStateFlow()
 
+    private val announcedOrderIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    fun markOrderAnnouncedIfNew(trxId: String): Boolean {
+        if (trxId.isBlank()) return true
+        return announcedOrderIds.add(trxId)
+    }
+
     override fun onCreate() {
         super.onCreate()
         prefsManager = PrefsManager(this)
         apiClient = AppsScriptClient()
         createOrdersNotificationChannel()
+        createMonitorNotificationChannel()
     }
 
     fun emitNewOrder(trxId: String) {
@@ -92,6 +103,39 @@ class WarungApp : Application() {
         }
     }
 
+    fun startStoreMonitorService() {
+        try {
+            val intent = Intent(this, StoreMonitorService::class.java)
+            ContextCompat.startForegroundService(this, intent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start StoreMonitorService", e)
+        }
+    }
+
+    fun stopStoreMonitorService() {
+        try {
+            stopService(Intent(this, StoreMonitorService::class.java))
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to stop StoreMonitorService", e)
+        }
+    }
+
+    fun createMonitorNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_MONITOR_ID,
+                "Pemantau Toko Buka",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Menjaga pemantauan pesanan tetap aktif saat toko buka"
+                setSound(null, null)
+                enableVibration(false)
+            }
+            val manager = getSystemService(NotificationManager::class.java)
+            manager?.createNotificationChannel(channel)
+        }
+    }
+
     fun createOrdersNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -118,5 +162,6 @@ class WarungApp : Application() {
     companion object {
         private const val TAG = "FCM"
         const val CHANNEL_ORDERS_ID = "orders_channel_v2"
+        const val CHANNEL_MONITOR_ID = "monitor_channel"
     }
 }

@@ -18,6 +18,7 @@ import com.esa.warungseblak.MainActivity
 import com.esa.warungseblak.R
 import com.esa.warungseblak.WarungApp
 import com.esa.warungseblak.util.Formatters
+import com.esa.warungseblak.util.OrderSpeaker
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import java.util.concurrent.TimeUnit
@@ -53,6 +54,10 @@ class OrderMessagingService : FirebaseMessagingService() {
         }
 
         app?.emitNewOrder(trxId)
+        val shouldAnnounce = app?.markOrderAnnouncedIfNew(trxId) ?: true
+        if (shouldAnnounce) {
+            OrderSpeaker.speak(applicationContext, "Pesanan baru atas nama $customerName")
+        }
         showOrderNotification(
             app = app,
             trxId = trxId,
@@ -65,7 +70,7 @@ class OrderMessagingService : FirebaseMessagingService() {
         if (trxId.isNotBlank()) {
             val reminderRequest = OneTimeWorkRequestBuilder<OrderReminderWorker>()
                 .addTag(OrderReminderWorker.TAG_ORDER_REMINDER)
-                .setInitialDelay(2, TimeUnit.MINUTES)
+                .setInitialDelay(1, TimeUnit.MINUTES)
                 .setInputData(
                     workDataOf(
                         EXTRA_TRX_ID to trxId,
@@ -78,7 +83,7 @@ class OrderMessagingService : FirebaseMessagingService() {
                 .build()
             WorkManager.getInstance(applicationContext).enqueueUniqueWork(
                 "reminder_$trxId",
-                ExistingWorkPolicy.KEEP,
+                ExistingWorkPolicy.REPLACE,
                 reminderRequest
             )
         }
