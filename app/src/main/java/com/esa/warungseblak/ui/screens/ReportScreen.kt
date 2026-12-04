@@ -1,5 +1,7 @@
 package com.esa.warungseblak.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,22 +23,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,11 +56,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.esa.warungseblak.data.model.Transaction
 import com.esa.warungseblak.ui.components.EmptyStateView
 import com.esa.warungseblak.ui.components.ErrorBanner
 import com.esa.warungseblak.ui.components.FilterChipPill
 import com.esa.warungseblak.ui.components.FlatCard
 import com.esa.warungseblak.ui.components.StatusBadge
+import com.esa.warungseblak.ui.theme.StatusDoneBg
+import com.esa.warungseblak.ui.theme.StatusDoneText
 import com.esa.warungseblak.ui.theme.WarungBg
 import com.esa.warungseblak.ui.theme.WarungBorder
 import com.esa.warungseblak.ui.theme.WarungRed
@@ -64,20 +72,41 @@ import com.esa.warungseblak.ui.theme.WarungTextPrimary
 import com.esa.warungseblak.ui.theme.WarungTextSecondary
 import com.esa.warungseblak.ui.viewmodel.ReportPeriod
 import com.esa.warungseblak.ui.viewmodel.ReportViewModel
+import com.esa.warungseblak.util.ExportResult
 import com.esa.warungseblak.util.Formatters
 import com.esa.warungseblak.util.ReportExporter
-
-private enum class DatePickerTarget {
-    START, END
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportScreen(viewModel: ReportViewModel) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
-    var activeDatePicker by remember { mutableStateOf<DatePickerTarget?>(null) }
+    var showDateRangePicker by remember { mutableStateOf(false) }
     var exportError by remember { mutableStateOf<String?>(null) }
+    var exportSuccess by remember { mutableStateOf<ExportResult?>(null) }
+    var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
+
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(ReportExporter.XLSX_MIME)
+    ) { uri ->
+        if (uri != null) {
+            val fileName = ReportExporter.defaultFileName(state.startDate, state.endDate)
+            ReportExporter.writeXlsxToUri(
+                context = context,
+                uri = uri,
+                fileName = fileName,
+                startDate = state.startDate,
+                endDate = state.endDate,
+                report = state.report,
+                transactions = state.transactions
+            ).fold(
+                onSuccess = { res -> exportSuccess = res },
+                onFailure = { err ->
+                    exportError = err.message ?: "Gagal menyimpan laporan"
+                }
+            )
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -116,15 +145,12 @@ fun ReportScreen(viewModel: ReportViewModel) {
                     Button(
                         onClick = {
                             exportError = null
-                            ReportExporter.exportToCsvAndShare(
-                                context = context,
-                                startDate = state.startDate,
-                                endDate = state.endDate,
-                                report = state.report,
-                                transactions = state.transactions
-                            ).onFailure { err ->
-                                exportError = err.message ?: "Gagal mengekspor laporan"
-                            }
+                            exportSuccess = null
+                            val defaultName = ReportExporter.defaultFileName(
+                                state.startDate,
+                                state.endDate
+                            )
+                            createDocumentLauncher.launch(defaultName)
                         },
                         enabled = !state.isLoading && (state.report != null || state.transactions.isNotEmpty()),
                         colors = ButtonDefaults.buttonColors(
@@ -157,7 +183,7 @@ fun ReportScreen(viewModel: ReportViewModel) {
                             selected = state.period == period,
                             onClick = {
                                 if (period == ReportPeriod.CUSTOM) {
-                                    activeDatePicker = DatePickerTarget.START
+                                    showDateRangePicker = true
                                 } else {
                                     viewModel.loadReport(period)
                                 }
@@ -167,25 +193,19 @@ fun ReportScreen(viewModel: ReportViewModel) {
                 }
 
                 if (state.period == ReportPeriod.CUSTOM) {
-                    Row(
+                    val labelText = if (state.startDate == state.endDate) {
+                        "Tanggal: ${state.startDate}"
+                    } else {
+                        "Rentang: ${state.startDate} s/d ${state.endDate}"
+                    }
+                    DateFieldButton(
+                        label = "Ketuk untuk ubah (1 tanggal atau rentang)",
+                        date = labelText,
+                        onClick = { showDateRangePicker = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        DateFieldButton(
-                            label = "Dari",
-                            date = state.startDate,
-                            onClick = { activeDatePicker = DatePickerTarget.START },
-                            modifier = Modifier.weight(1f)
-                        )
-                        DateFieldButton(
-                            label = "Sampai",
-                            date = state.endDate,
-                            onClick = { activeDatePicker = DatePickerTarget.END },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    )
                 }
 
                 HorizontalDivider(color = WarungBorder, thickness = 1.dp)
@@ -198,6 +218,43 @@ fun ReportScreen(viewModel: ReportViewModel) {
                 trackColor = WarungBorder,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        if (exportSuccess != null) {
+            Surface(
+                color = StatusDoneBg,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, StatusDoneText.copy(alpha = 0.25f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircleOutline,
+                        contentDescription = null,
+                        tint = StatusDoneText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Laporan tersimpan (${exportSuccess!!.fileName})",
+                        color = StatusDoneText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = {
+                            ReportExporter.openExportedFile(context, exportSuccess!!.uri)
+                        }
+                    ) {
+                        Text("Buka", color = StatusDoneText, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
 
         if (exportError != null) {
@@ -271,22 +328,23 @@ fun ReportScreen(viewModel: ReportViewModel) {
                 }
 
                 Text(
-                    text = "Menu Terlaris",
+                    text = "Menu Terlaris (Top 10)",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = WarungTextPrimary
                 )
 
+                val topItems = report.top_items.take(10)
                 FlatCard {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        if (report.top_items.isEmpty()) {
+                        if (topItems.isEmpty()) {
                             Text(
                                 text = "Belum ada penjualan selesai pada periode ini.",
                                 fontSize = 13.sp,
                                 color = WarungTextSecondary
                             )
                         } else {
-                            report.top_items.forEachIndexed { index, item ->
+                            topItems.forEachIndexed { index, item ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -312,7 +370,7 @@ fun ReportScreen(viewModel: ReportViewModel) {
                                         color = WarungRed
                                     )
                                 }
-                                if (index < report.top_items.lastIndex) {
+                                if (index < topItems.lastIndex) {
                                     HorizontalDivider(color = WarungBorder, thickness = 1.dp)
                                 }
                             }
@@ -391,6 +449,7 @@ fun ReportScreen(viewModel: ReportViewModel) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable { selectedTransaction = tx }
                                         .padding(vertical = 8.dp)
                                 ) {
                                     Row(
@@ -446,36 +505,197 @@ fun ReportScreen(viewModel: ReportViewModel) {
         }
     }
 
-    if (activeDatePicker != null) {
-        val datePickerState = rememberDatePickerState()
+    if (showDateRangePicker) {
+        val rangePickerState = rememberDateRangePickerState()
         DatePickerDialog(
-            onDismissRequest = { activeDatePicker = null },
+            onDismissRequest = { showDateRangePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val millis = datePickerState.selectedDateMillis
-                        if (millis != null) {
-                            val picked = Formatters.epochMillisToIsoDate(millis)
-                            when (activeDatePicker) {
-                                DatePickerTarget.START -> viewModel.loadCustomRange(picked, state.endDate)
-                                DatePickerTarget.END -> viewModel.loadCustomRange(state.startDate, picked)
-                                null -> Unit
+                        val startMillis = rangePickerState.selectedStartDateMillis
+                        val endMillis = rangePickerState.selectedEndDateMillis
+                        if (startMillis != null) {
+                            val startIso = Formatters.epochMillisToIsoDate(startMillis)
+                            if (endMillis != null) {
+                                val endIso = Formatters.epochMillisToIsoDate(endMillis)
+                                viewModel.loadCustomRange(startIso, endIso)
+                            } else {
+                                viewModel.loadSingleDate(startIso)
                             }
                         }
-                        activeDatePicker = null
-                    }
+                        showDateRangePicker = false
+                    },
+                    enabled = rangePickerState.selectedStartDateMillis != null
                 ) {
-                    Text("Pilih", color = WarungRed, fontWeight = FontWeight.SemiBold)
+                    Text("Terapkan", color = WarungRed, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { activeDatePicker = null }) {
+                TextButton(onClick = { showDateRangePicker = false }) {
                     Text("Batal", color = WarungTextSecondary)
                 }
             }
         ) {
-            DatePicker(state = datePickerState)
+            DateRangePicker(
+                state = rangePickerState,
+                title = {
+                    Text(
+                        text = "Pilih Tanggal / Rentang",
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                modifier = Modifier.height(460.dp)
+            )
         }
+    }
+
+    val txDetail = selectedTransaction
+    if (txDetail != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val parsedItems = Formatters.parseItemsJson(txDetail.items_json)
+        ModalBottomSheet(
+            onDismissRequest = { selectedTransaction = null },
+            sheetState = sheetState,
+            containerColor = WarungSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = txDetail.trx_id, fontSize = 13.sp, color = WarungTextSecondary)
+                        Text(
+                            text = txDetail.customer_name.ifBlank { "Pelanggan" },
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = WarungTextPrimary
+                        )
+                    }
+                    StatusBadge(status = txDetail.status)
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                FlatCard {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        ReportDetailRow("Tipe & Sumber", "${txDetail.order_type} (${txDetail.source})")
+                        ReportDetailRow("Level Pedas", txDetail.level)
+                        ReportDetailRow("Kuah", txDetail.kuah)
+                        if (txDetail.notes.isNotBlank()) {
+                            ReportDetailRow("Catatan", txDetail.notes)
+                        }
+                        ReportDetailRow("Waktu", txDetail.created_at)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Rincian Menu",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = WarungTextPrimary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlatCard {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        if (parsedItems.isNotEmpty()) {
+                            parsedItems.forEachIndexed { index, item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${item.qty}x ${item.name}",
+                                        fontSize = 13.sp,
+                                        color = WarungTextPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = Formatters.formatRupiah(item.subtotal),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = WarungTextPrimary
+                                    )
+                                }
+                                if (index < parsedItems.lastIndex) {
+                                    HorizontalDivider(color = WarungBorder, thickness = 1.dp)
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = txDetail.items_summary.ifBlank { "-" },
+                                fontSize = 13.sp,
+                                color = WarungTextPrimary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HorizontalDivider(color = WarungBorder, thickness = 1.dp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "Total",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = WarungTextPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = Formatters.formatRupiah(txDetail.total),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = WarungRed
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = { selectedTransaction = null },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WarungRed,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Text("Tutup", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            color = WarungTextSecondary,
+            modifier = Modifier.width(108.dp)
+        )
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            color = WarungTextPrimary,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 

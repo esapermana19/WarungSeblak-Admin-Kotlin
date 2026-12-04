@@ -3,6 +3,7 @@ package com.esa.warungseblak.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkManager
 import com.esa.warungseblak.WarungApp
 import com.esa.warungseblak.data.model.StoreSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             val result = app.apiClient.getAdminSettings(url, pin)
             result.fold(
                 onSuccess = { data ->
+                    val isOpenBool = data.is_open != "false"
+                    app.prefsManager.setStoreOpen(isOpenBool)
+                    if (!isOpenBool) {
+                        WorkManager.getInstance(app).cancelAllWork()
+                        app.unsubscribeOrdersTopic()
+                    }
                     _uiState.update { it.copy(settings = data, isLoading = false) }
                 },
                 onFailure = { err ->
@@ -59,10 +66,32 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun toggleStoreOpen(isOpen: Boolean) {
+        app.prefsManager.setStoreOpen(isOpen)
+        if (isOpen) {
+            app.subscribeOrdersTopic()
+        } else {
+            WorkManager.getInstance(app).cancelAllWork()
+            app.unsubscribeOrdersTopic()
+        }
+        val current = _uiState.value.settings
+        saveSettings(
+            storeName = current.store_name,
+            waNumber = current.wa_number,
+            deliveryNote = current.delivery_note,
+            isOpen = isOpen,
+            openHours = current.open_hours,
+            newPin = "",
+            newApiUrl = _uiState.value.apiUrl
+        )
+    }
+
     fun saveSettings(
         storeName: String,
         waNumber: String,
         deliveryNote: String,
+        isOpen: Boolean,
+        openHours: String,
         newPin: String,
         newApiUrl: String
     ) {
@@ -73,6 +102,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             return
         }
 
+        app.prefsManager.setStoreOpen(isOpen)
+        if (isOpen) {
+            app.subscribeOrdersTopic()
+        } else {
+            WorkManager.getInstance(app).cancelAllWork()
+            app.unsubscribeOrdersTopic()
+        }
+
+        val isOpenStr = if (isOpen) "true" else "false"
+        val cleanHours = openHours.trim().ifBlank { "10:00 - 21:00" }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
             val pinToSend = newPin.trim().takeIf { it.isNotEmpty() }
@@ -82,6 +122,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 storeName = storeName.trim(),
                 waNumber = waNumber.trim(),
                 deliveryNote = deliveryNote.trim(),
+                isOpen = isOpenStr,
+                openHours = cleanHours,
                 newPin = pinToSend
             )
             result.fold(
@@ -95,7 +137,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                             settings = it.settings.copy(
                                 store_name = storeName.trim(),
                                 wa_number = waNumber.trim(),
-                                delivery_note = deliveryNote.trim()
+                                delivery_note = deliveryNote.trim(),
+                                is_open = isOpenStr,
+                                open_hours = cleanHours
                             ),
                             apiUrl = targetUrl,
                             isSaving = false,

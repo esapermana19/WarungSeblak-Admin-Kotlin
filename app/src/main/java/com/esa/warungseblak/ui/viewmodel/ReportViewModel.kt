@@ -18,7 +18,7 @@ enum class ReportPeriod(val label: String) {
     TODAY("Hari Ini"),
     SEVEN_DAYS("7 Hari"),
     THIS_MONTH("Bulan Ini"),
-    CUSTOM("Rentang")
+    CUSTOM("Kustom")
 }
 
 data class ReportUiState(
@@ -58,6 +58,10 @@ class ReportViewModel(application: Application) : AndroidViewModel(application) 
             ReportPeriod.CUSTOM -> _uiState.value.startDate
         }
         loadRange(period, startDate, endDate)
+    }
+
+    fun loadSingleDate(date: String) {
+        loadRange(ReportPeriod.CUSTOM, date, date)
     }
 
     fun loadCustomRange(startDate: String, endDate: String) {

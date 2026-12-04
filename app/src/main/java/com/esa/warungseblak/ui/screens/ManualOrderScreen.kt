@@ -79,6 +79,7 @@ fun ManualOrderScreen(
     var level by remember { mutableStateOf("1") }
     var kuah by remember { mutableStateOf(ContractConstants.KUAH_OPTIONS.first()) }
     var notes by remember { mutableStateOf("") }
+    var menuCategoryFilter by remember { mutableStateOf("Semua") }
     var localError by remember { mutableStateOf<String?>(null) }
 
     val cartQuantities = remember { mutableStateMapOf<String, Int>() }
@@ -271,6 +272,13 @@ fun ManualOrderScreen(
                 }
             }
 
+            val seblakItems = state.menuItems.filter {
+                it.category == ContractConstants.CATEGORY_SEBLAK
+            }
+            val minumanItems = state.menuItems.filter {
+                it.category == ContractConstants.CATEGORY_MINUMAN
+            }
+
             Text(
                 text = "Pilih Menu (${state.menuItems.size} tersedia)",
                 fontSize = 14.sp,
@@ -278,68 +286,116 @@ fun ManualOrderScreen(
                 color = WarungTextPrimary
             )
 
-            FlatCard {
-                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    state.menuItems.forEachIndexed { index, item ->
-                        val qty = cartQuantities[item.id] ?: 0
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChipPill(
+                    label = "Semua",
+                    selected = menuCategoryFilter == "Semua",
+                    onClick = { menuCategoryFilter = "Semua" }
+                )
+                FilterChipPill(
+                    label = "Seblak (${seblakItems.size})",
+                    selected = menuCategoryFilter == ContractConstants.CATEGORY_SEBLAK,
+                    onClick = { menuCategoryFilter = ContractConstants.CATEGORY_SEBLAK }
+                )
+                FilterChipPill(
+                    label = "Minuman (${minumanItems.size})",
+                    selected = menuCategoryFilter == ContractConstants.CATEGORY_MINUMAN,
+                    onClick = { menuCategoryFilter = ContractConstants.CATEGORY_MINUMAN }
+                )
+            }
+
+            if (menuCategoryFilter == "Semua" || menuCategoryFilter == ContractConstants.CATEGORY_SEBLAK) {
+                ManualMenuSection(
+                    title = "Menu Seblak (${seblakItems.size})",
+                    items = seblakItems,
+                    cartQuantities = cartQuantities
+                )
+            }
+
+            if (menuCategoryFilter == "Semua" || menuCategoryFilter == ContractConstants.CATEGORY_MINUMAN) {
+                ManualMenuSection(
+                    title = "Minuman (${minumanItems.size})",
+                    items = minumanItems,
+                    cartQuantities = cartQuantities
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManualMenuSection(
+    title: String,
+    items: List<com.esa.warungseblak.data.model.MenuItem>,
+    cartQuantities: MutableMap<String, Int>
+) {
+    if (items.isEmpty()) return
+    Text(
+        text = title,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = WarungTextSecondary
+    )
+    FlatCard {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            items.forEachIndexed { index, item ->
+                val qty = cartQuantities[item.id] ?: 0
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.name,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = WarungTextPrimary
+                        )
+                        Text(
+                            text = Formatters.formatRupiah(item.price),
+                            fontSize = 12.sp,
+                            color = WarungRed
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedIconButton(
+                            onClick = {
+                                if (qty > 0) cartQuantities[item.id] = qty - 1
+                            },
+                            enabled = qty > 0,
+                            border = BorderStroke(1.dp, WarungBorder),
+                            modifier = Modifier.size(32.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.name,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = WarungTextPrimary
-                                )
-                                Text(
-                                    text = "${item.category} \u2022 ${Formatters.formatRupiah(item.price)}",
-                                    fontSize = 12.sp,
-                                    color = WarungRed
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedIconButton(
-                                    onClick = {
-                                        if (qty > 0) cartQuantities[item.id] = qty - 1
-                                    },
-                                    enabled = qty > 0,
-                                    border = BorderStroke(1.dp, WarungBorder),
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Remove,
-                                        contentDescription = "Kurangi",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                                Text(
-                                    text = qty.toString(),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                                OutlinedIconButton(
-                                    onClick = { cartQuantities[item.id] = qty + 1 },
-                                    border = BorderStroke(1.dp, WarungRed),
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Add,
-                                        contentDescription = "Tambah",
-                                        tint = WarungRed,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.Remove,
+                                contentDescription = "Kurangi",
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
-                        if (index < state.menuItems.lastIndex) {
-                            HorizontalDivider(color = WarungBorder, thickness = 1.dp)
+                        Text(
+                            text = qty.toString(),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                        OutlinedIconButton(
+                            onClick = { cartQuantities[item.id] = qty + 1 },
+                            border = BorderStroke(1.dp, WarungRed),
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "Tambah",
+                                tint = WarungRed,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
+                }
+                if (index < items.lastIndex) {
+                    HorizontalDivider(color = WarungBorder, thickness = 1.dp)
                 }
             }
         }

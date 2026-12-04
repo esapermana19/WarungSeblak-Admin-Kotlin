@@ -17,8 +17,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,7 +32,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -62,9 +70,12 @@ import com.esa.warungseblak.ui.viewmodel.SettingsViewModel
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    onUnsavedChangesChanged: (Boolean) -> Unit = {},
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val app = context.applicationContext as WarungApp
     val state by viewModel.uiState.collectAsState()
     val fcmStatus by app.fcmStatus.collectAsState()
@@ -72,13 +83,31 @@ fun SettingsScreen(
     var storeName by remember { mutableStateOf("") }
     var waNumber by remember { mutableStateOf("") }
     var deliveryNote by remember { mutableStateOf("") }
+    var isStoreOpen by remember { mutableStateOf(app.prefsManager.isStoreOpen()) }
+    var openHours by remember { mutableStateOf("10:00 - 21:00") }
     var newPin by remember { mutableStateOf("") }
     var apiUrl by remember { mutableStateOf(state.apiUrl) }
+    var isEditingUrl by remember { mutableStateOf(false) }
+    var showConfirmUnlockUrlDialog by remember { mutableStateOf(false) }
+    var showConfirmSaveUrlDialog by remember { mutableStateOf(false) }
+
+    val hasUnsavedChanges = storeName != state.settings.store_name ||
+        waNumber != state.settings.wa_number ||
+        deliveryNote != state.settings.delivery_note ||
+        openHours != state.settings.open_hours.ifBlank { "10:00 - 21:00" } ||
+        newPin.isNotEmpty() ||
+        apiUrl != state.apiUrl
+
+    LaunchedEffect(hasUnsavedChanges) {
+        onUnsavedChangesChanged(hasUnsavedChanges)
+    }
 
     LaunchedEffect(state.settings) {
         storeName = state.settings.store_name
         waNumber = state.settings.wa_number
         deliveryNote = state.settings.delivery_note
+        isStoreOpen = state.settings.is_open != "false"
+        openHours = state.settings.open_hours.ifBlank { "10:00 - 21:00" }
     }
 
     LaunchedEffect(state.apiUrl) {
@@ -166,6 +195,67 @@ fun SettingsScreen(
             FlatCard {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
+                        text = "Operasional Toko",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WarungTextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Status Toko (${if (isStoreOpen) "Buka" else "Tutup"})",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = WarungTextPrimary
+                            )
+                            Text(
+                                text = if (isStoreOpen) {
+                                    "Notifikasi pesanan aktif"
+                                } else {
+                                    "Notifikasi & pengingat latar belakang nonaktif"
+                                },
+                                fontSize = 12.sp,
+                                color = WarungTextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = isStoreOpen,
+                            onCheckedChange = { checked ->
+                                isStoreOpen = checked
+                                viewModel.toggleStoreOpen(checked)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = WarungRed,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = WarungBorder
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedTextField(
+                        value = openHours,
+                        onValueChange = {
+                            openHours = it
+                            viewModel.clearMessages()
+                        },
+                        label = { Text("Jam Buka (Contoh: 10:00 - 21:00)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = WarungBorder, thickness = 1.dp)
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
                         text = "Informasi Warung",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -241,10 +331,36 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = apiUrl,
                         onValueChange = {
-                            apiUrl = it
-                            viewModel.clearMessages()
+                            if (isEditingUrl) {
+                                apiUrl = it
+                                viewModel.clearMessages()
+                            }
                         },
+                        readOnly = !isEditingUrl,
                         label = { Text("URL Web App Apps Script") },
+                        trailingIcon = {
+                            if (isEditingUrl) {
+                                IconButton(onClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    showConfirmSaveUrlDialog = true
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = "Selesai edit URL",
+                                        tint = WarungRed
+                                    )
+                                }
+                            } else {
+                                IconButton(onClick = { showConfirmUnlockUrlDialog = true }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = "Edit URL",
+                                        tint = WarungTextSecondary
+                                    )
+                                }
+                            }
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -261,14 +377,23 @@ fun SettingsScreen(
 
                     Button(
                         onClick = {
-                            viewModel.saveSettings(
-                                storeName = storeName,
-                                waNumber = waNumber,
-                                deliveryNote = deliveryNote,
-                                newPin = newPin,
-                                newApiUrl = apiUrl
-                            )
-                            newPin = ""
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                            if (isEditingUrl && apiUrl.trim() != state.apiUrl) {
+                                showConfirmSaveUrlDialog = true
+                            } else {
+                                isEditingUrl = false
+                                viewModel.saveSettings(
+                                    storeName = storeName,
+                                    waNumber = waNumber,
+                                    deliveryNote = deliveryNote,
+                                    isOpen = isStoreOpen,
+                                    openHours = openHours,
+                                    newPin = newPin,
+                                    newApiUrl = apiUrl
+                                )
+                                newPin = ""
+                            }
                         },
                         enabled = !state.isSaving,
                         colors = ButtonDefaults.buttonColors(
@@ -315,5 +440,104 @@ fun SettingsScreen(
                 Text("Keluar (Logout Admin)", fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+
+    if (showConfirmUnlockUrlDialog) {
+        AlertDialog(
+            onDismissRequest = { showConfirmUnlockUrlDialog = false },
+            containerColor = WarungSurface,
+            title = { Text("Edit URL Web App?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Mengubah URL Apps Script dapat memutus koneksi ke server jika tidak sesuai. Yakin ingin mengedit?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmUnlockUrlDialog = false
+                        isEditingUrl = true
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WarungRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Edit")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmUnlockUrlDialog = false }) {
+                    Text("Batal", color = WarungTextSecondary)
+                }
+            }
+        )
+    }
+
+    if (showConfirmSaveUrlDialog) {
+        val cleanUrl = apiUrl.trim()
+        val isUrlValid = cleanUrl.startsWith("https://")
+        AlertDialog(
+            onDismissRequest = { showConfirmSaveUrlDialog = false },
+            containerColor = WarungSurface,
+            title = {
+                Text(
+                    text = if (isUrlValid) "Konfirmasi URL Baru" else "URL Tidak Valid",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = if (isUrlValid) {
+                        "Simpan perubahan URL Web App ke:\n$cleanUrl"
+                    } else {
+                        "URL Web App harus diawali dengan https://. Periksa kembali URL yang Anda masukkan."
+                    }
+                )
+            },
+            confirmButton = {
+                if (isUrlValid) {
+                    Button(
+                        onClick = {
+                            showConfirmSaveUrlDialog = false
+                            isEditingUrl = false
+                            viewModel.saveSettings(
+                                storeName = storeName,
+                                waNumber = waNumber,
+                                deliveryNote = deliveryNote,
+                                isOpen = isStoreOpen,
+                                openHours = openHours,
+                                newPin = newPin,
+                                newApiUrl = cleanUrl
+                            )
+                            newPin = ""
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = WarungRed,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Simpan")
+                    }
+                } else {
+                    Button(
+                        onClick = { showConfirmSaveUrlDialog = false },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = WarungRed,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Perbaiki")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showConfirmSaveUrlDialog = false
+                    apiUrl = state.apiUrl
+                    isEditingUrl = false
+                }) {
+                    Text("Batalkan Perubahan", color = WarungTextSecondary)
+                }
+            }
+        )
     }
 }

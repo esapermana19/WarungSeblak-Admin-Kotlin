@@ -44,7 +44,11 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(isLoggedIn) {
                     if (isLoggedIn) {
-                        app.subscribeOrdersTopic()
+                        if (app.prefsManager.isStoreOpen()) {
+                            app.subscribeOrdersTopic()
+                        } else {
+                            app.unsubscribeOrdersTopic()
+                        }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             val granted = ContextCompat.checkSelfPermission(
                                 this@MainActivity,

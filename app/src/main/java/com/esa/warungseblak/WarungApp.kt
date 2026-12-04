@@ -117,6 +117,6 @@ class WarungApp : Application() {
 
     companion object {
         private const val TAG = "FCM"
-        const val CHANNEL_ORDERS_ID = "orders_channel"
+        const val CHANNEL_ORDERS_ID = "orders_channel_v2"
     }
 }

@@ -10,12 +10,17 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.esa.warungseblak.MainActivity
 import com.esa.warungseblak.R
 import com.esa.warungseblak.WarungApp
 import com.esa.warungseblak.util.Formatters
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import java.util.concurrent.TimeUnit
 
 class OrderMessagingService : FirebaseMessagingService() {
 
@@ -23,7 +28,7 @@ class OrderMessagingService : FirebaseMessagingService() {
         super.onNewToken(token)
         Log.i(TAG, "FCM token refreshed: $token")
         val app = application as? WarungApp
-        if (app != null && app.prefsManager.isLoggedIn()) {
+        if (app != null && app.prefsManager.isLoggedIn() && app.prefsManager.isStoreOpen()) {
             app.subscribeOrdersTopic()
         }
     }
@@ -42,6 +47,11 @@ class OrderMessagingService : FirebaseMessagingService() {
         val itemsSummary = data["items_summary"].orEmpty()
 
         val app = application as? WarungApp
+        if (app != null && !app.prefsManager.isStoreOpen()) {
+            Log.i(TAG, "Store is closed; ignoring FCM notification and reminder")
+            return
+        }
+
         app?.emitNewOrder(trxId)
         showOrderNotification(
             app = app,
@@ -51,6 +61,27 @@ class OrderMessagingService : FirebaseMessagingService() {
             total = totalInt,
             itemsSummary = itemsSummary
         )
+
+        if (trxId.isNotBlank()) {
+            val reminderRequest = OneTimeWorkRequestBuilder<OrderReminderWorker>()
+                .addTag(OrderReminderWorker.TAG_ORDER_REMINDER)
+                .setInitialDelay(2, TimeUnit.MINUTES)
+                .setInputData(
+                    workDataOf(
+                        EXTRA_TRX_ID to trxId,
+                        "customer_name" to customerName,
+                        "order_type" to orderType,
+                        "total" to totalInt,
+                        "items_summary" to itemsSummary
+                    )
+                )
+                .build()
+            WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+                "reminder_$trxId",
+                ExistingWorkPolicy.KEEP,
+                reminderRequest
+            )
+        }
     }
 
     private fun showOrderNotification(

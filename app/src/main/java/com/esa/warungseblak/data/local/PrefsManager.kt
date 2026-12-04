@@ -21,6 +21,12 @@ class PrefsManager(context: Context) {
 
     fun isLoggedIn(): Boolean = getApiUrl().isNotBlank() && getPin().isNotBlank()
 
+    fun isStoreOpen(): Boolean = prefs.getBoolean(KEY_IS_STORE_OPEN, true)
+
+    fun setStoreOpen(isOpen: Boolean) {
+        prefs.edit().putBoolean(KEY_IS_STORE_OPEN, isOpen).apply()
+    }
+
     fun saveSession(apiUrl: String, pin: String) {
         prefs.edit()
             .putString(KEY_API_URL, apiUrl.trim())
@@ -38,5 +44,6 @@ class PrefsManager(context: Context) {
         private const val PREFS_NAME = "warung_seblak_prefs"
         private const val KEY_API_URL = "api_url"
         private const val KEY_PIN = "admin_pin"
+        private const val KEY_IS_STORE_OPEN = "is_store_open"
     }
 }

@@ -41,9 +41,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -51,6 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.esa.warungseblak.data.model.ContractConstants
 import com.esa.warungseblak.data.model.Transaction
 import com.esa.warungseblak.ui.components.EmptyStateView
@@ -76,6 +83,25 @@ fun OrdersScreen(
     onOpenManualOrder: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var skippedFirstResume by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (skippedFirstResume) {
+                    viewModel.refreshOnResume()
+                } else {
+                    skippedFirstResume = true
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     val filters = listOf("Semua") + ContractConstants.ORDER_STATUSES
 
     val filteredOrders = if (state.statusFilter == "Semua") {
@@ -109,7 +135,7 @@ fun OrdersScreen(
                             color = WarungTextPrimary
                         )
                         Text(
-                            text = "7 hari terakhir (${state.orders.size} transaksi)",
+                            text = "Hari ini (${state.orders.size} transaksi)",
                             fontSize = 12.sp,
                             color = WarungTextSecondary
                         )
@@ -530,12 +556,19 @@ private fun OrderDetailSheetContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        TextButton(
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
             onClick = onClose,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = WarungRed,
+                contentColor = Color.White
+            ),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
         ) {
-            Text("Tutup", color = WarungTextSecondary)
+            Text("Tutup", fontWeight = FontWeight.SemiBold)
         }
     }
 }

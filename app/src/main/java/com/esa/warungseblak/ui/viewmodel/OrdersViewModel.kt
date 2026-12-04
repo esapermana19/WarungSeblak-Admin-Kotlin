@@ -22,7 +22,7 @@ data class OrdersUiState(
     val orders: List<Transaction> = emptyList(),
     val menuItems: List<MenuItem> = emptyList(),
     val statusFilter: String = "Semua",
-    val startDate: String = Formatters.daysAgoIsoDate(7),
+    val startDate: String = Formatters.todayIsoDate(),
     val endDate: String = Formatters.todayIsoDate(),
     val isLoading: Boolean = false,
     val isSubmitting: Boolean = false,
@@ -85,6 +85,12 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun refreshOnResume() {
+        viewModelScope.launch {
+            refreshOrdersInternal(highlightTrxId = null, silent = true)
+        }
+    }
+
     private suspend fun refreshOrdersInternal(
         highlightTrxId: String?,
         silent: Boolean = false
@@ -96,7 +102,7 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         if (!silent) {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         }
-        val start = Formatters.daysAgoIsoDate(7)
+        val start = Formatters.todayIsoDate()
         val end = Formatters.todayIsoDate()
 
         val result = app.apiClient.getTransactions(url, pin, start, end)
@@ -146,7 +152,11 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = err.message ?: "Gagal memuat daftar pesanan"
+                        errorMessage = if (silent) {
+                            it.errorMessage
+                        } else {
+                            err.message ?: "Gagal memuat daftar pesanan"
+                        }
                     )
                 }
             }

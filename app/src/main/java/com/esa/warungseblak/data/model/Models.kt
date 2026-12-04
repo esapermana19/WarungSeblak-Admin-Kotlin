@@ -92,7 +92,9 @@ data class StoreSettings(
     val store_name: String = "Warung Seblak",
     val wa_number: String = "",
     val delivery_note: String = "",
-    val drive_folder_id: String = ""
+    val drive_folder_id: String = "",
+    val is_open: String = "true",
+    val open_hours: String = "10:00 - 21:00"
 )
 
 data class SaveMenuItemPayload(

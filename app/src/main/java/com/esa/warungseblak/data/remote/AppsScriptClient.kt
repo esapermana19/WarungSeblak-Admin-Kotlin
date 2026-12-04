@@ -18,7 +18,11 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.lang.reflect.Type
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 class AppsScriptClient {
@@ -173,6 +177,8 @@ class AppsScriptClient {
         storeName: String,
         waNumber: String,
         deliveryNote: String,
+        isOpen: String = "true",
+        openHours: String = "10:00 - 21:00",
         newPin: String? = null
     ): Result<Unit> {
         val payload = mutableMapOf<String, Any>(
@@ -180,7 +186,9 @@ class AppsScriptClient {
             "pin" to pin,
             "store_name" to storeName,
             "wa_number" to waNumber,
-            "delivery_note" to deliveryNote
+            "delivery_note" to deliveryNote,
+            "is_open" to isOpen,
+            "open_hours" to openHours
         )
         if (!newPin.isNullOrBlank()) {
             payload["new_pin"] = newPin
@@ -216,7 +224,7 @@ class AppsScriptClient {
                 parseApiResponse(body, responseType)
             }
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(mapNetworkException(e))
         }
     }
 
@@ -245,8 +253,23 @@ class AppsScriptClient {
                 parseApiResponse(body, responseType)
             }
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(mapNetworkException(e))
         }
+    }
+
+    private fun mapNetworkException(e: Exception): Exception {
+        val message = when (e) {
+            is UnknownHostException ->
+                "Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler Anda."
+            is SocketTimeoutException ->
+                "Koneksi ke server terlalu lama. Silakan coba lagi."
+            is ConnectException ->
+                "Gagal terhubung ke server. Pastikan koneksi internet Anda stabil."
+            is IOException ->
+                "Koneksi internet terganggu. Silakan coba lagi."
+            else -> e.message ?: "Terjadi kesalahan jaringan."
+        }
+        return IllegalStateException(message, e)
     }
 
     private fun <T> parseApiResponse(rawBody: String, responseType: Type): Result<T> {
