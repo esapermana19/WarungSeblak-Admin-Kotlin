@@ -71,7 +71,7 @@ fun FlatCard(
 
     Surface(
         modifier = cardModifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(16.dp),
         color = WarungSurface,
         border = BorderStroke(1.dp, WarungBorder),
         shadowElevation = 0.dp,
@@ -92,9 +92,9 @@ fun StatusBadge(status: String, modifier: Modifier = Modifier) {
     }
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(50))
             .background(bg)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(
             text = status,
@@ -114,9 +114,9 @@ fun StockBadge(status: String, modifier: Modifier = Modifier) {
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(50))
             .background(bg)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .padding(horizontal = 10.dp, vertical = 3.dp)
     ) {
         Text(
             text = label,
@@ -136,18 +136,18 @@ fun FilterChipPill(
 ) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(50),
         color = if (selected) WarungRed else WarungSurface,
-        border = BorderStroke(1.dp, if (selected) WarungRed else WarungBorder),
+        border = BorderStroke(1.dp, if (selected) WarungRed else Color(0xFFE5E7EB)),
         shadowElevation = 0.dp,
         tonalElevation = 0.dp
     ) {
         Text(
             text = label,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            color = if (selected) Color.White else WarungTextPrimary,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            color = if (selected) Color.White else Color(0xFF4B5563),
             fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
         )
     }
 }

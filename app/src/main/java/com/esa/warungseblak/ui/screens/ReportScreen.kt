@@ -3,8 +3,10 @@ package com.esa.warungseblak.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,22 +42,35 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.esa.warungseblak.data.model.DailyBreakdown
 import com.esa.warungseblak.data.model.Transaction
 import com.esa.warungseblak.ui.components.EmptyStateView
 import com.esa.warungseblak.ui.components.ErrorBanner
@@ -85,6 +100,7 @@ fun ReportScreen(viewModel: ReportViewModel) {
     var exportError by remember { mutableStateOf<String?>(null) }
     var exportSuccess by remember { mutableStateOf<ExportResult?>(null) }
     var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
+    var selectedBottomTab by remember { mutableIntStateOf(0) }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(ReportExporter.XLSX_MIME)
@@ -157,8 +173,8 @@ fun ReportScreen(viewModel: ReportViewModel) {
                             containerColor = WarungRed,
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Download,
@@ -273,40 +289,55 @@ fun ReportScreen(viewModel: ReportViewModel) {
         }
 
         val report = state.report
-        if (report == null && !state.isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyStateView(
-                    title = "Belum ada data laporan",
-                    subtitle = "Tekan muat ulang untuk mengambil ringkasan penjualan.",
-                    icon = Icons.Outlined.BarChart,
-                    actionLabel = "Muat Ulang",
-                    onAction = { viewModel.loadReport() }
-                )
-            }
-        } else if (report != null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+        PullToRefreshBox(
+            isRefreshing = state.isLoading,
+            onRefresh = { viewModel.loadReport() },
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (report == null && !state.isLoading) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyStateView(
+                        title = "Belum ada data laporan",
+                        subtitle = "Tekan muat ulang untuk mengambil ringkasan penjualan.",
+                        icon = Icons.Outlined.BarChart,
+                        actionLabel = "Muat Ulang",
+                        onAction = { viewModel.loadReport() }
+                    )
+                }
+            } else if (report != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    KpiCard(
-                        title = "Omzet (Selesai)",
-                        value = Formatters.formatRupiah(report.total_revenue),
-                        valueColor = WarungRed,
-                        modifier = Modifier.weight(1f)
-                    )
-                    KpiCard(
-                        title = "Pesanan Selesai",
-                        value = "${report.completed_count}",
-                        valueColor = WarungTextPrimary,
-                        modifier = Modifier.weight(1f)
-                    )
+                Surface(
+                    color = WarungRed,
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            text = "Total Omzet (Selesai)",
+                            fontSize = 13.sp,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = Formatters.formatRupiah(report.total_revenue),
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "${report.completed_count} pesanan selesai",
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
                 }
 
                 Row(
@@ -429,23 +460,55 @@ fun ReportScreen(viewModel: ReportViewModel) {
                     }
                 }
 
-                Text(
-                    text = "Riwayat Transaksi (${state.transactions.size})",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = WarungTextPrimary
-                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = WarungSurface,
+                    border = BorderStroke(1.dp, WarungBorder),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(3.dp)) {
+                        listOf("Grafik Pendapatan", "Riwayat Transaksi (${state.transactions.size})").forEachIndexed { idx, title ->
+                            val isSelected = selectedBottomTab == idx
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isSelected) WarungRed else Color.Transparent)
+                                    .clickable { selectedBottomTab = idx }
+                                    .padding(vertical = 9.dp, horizontal = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = title,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isSelected) Color.White else WarungTextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
 
-                FlatCard {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        if (state.transactions.isEmpty()) {
-                            Text(
-                                text = "Tidak ada transaksi pada rentang tanggal ini.",
-                                fontSize = 13.sp,
-                                color = WarungTextSecondary
-                            )
-                        } else {
-                            state.transactions.forEachIndexed { index, tx ->
+                if (selectedBottomTab == 0) {
+                    FlatCard {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            RevenueLineChart(dailyBreakdown = report.daily_breakdown)
+                        }
+                    }
+                } else {
+                    FlatCard {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            if (state.transactions.isEmpty()) {
+                                Text(
+                                    text = "Tidak ada transaksi pada rentang tanggal ini.",
+                                    fontSize = 13.sp,
+                                    color = WarungTextSecondary
+                                )
+                            } else {
+                                state.transactions.forEachIndexed { index, tx ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -494,14 +557,16 @@ fun ReportScreen(viewModel: ReportViewModel) {
                                         )
                                     }
                                 }
-                                if (index < state.transactions.lastIndex) {
-                                    HorizontalDivider(color = WarungBorder, thickness = 1.dp)
+                                    if (index < state.transactions.lastIndex) {
+                                        HorizontalDivider(color = WarungBorder, thickness = 1.dp)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
         }
     }
 
@@ -697,6 +762,217 @@ private fun ReportDetailRow(label: String, value: String) {
             modifier = Modifier.weight(1f)
         )
     }
+}
+
+@Composable
+private fun RevenueLineChart(dailyBreakdown: List<DailyBreakdown>) {
+    val sorted = remember(dailyBreakdown) {
+        dailyBreakdown.sortedBy { it.date }
+    }
+    var selectedIndex by remember(sorted) {
+        mutableStateOf(if (sorted.isNotEmpty()) sorted.lastIndex else null)
+    }
+
+    if (sorted.isEmpty()) {
+        Text(
+            text = "Belum ada data pendapatan",
+            fontSize = 13.sp,
+            color = WarungTextSecondary,
+            modifier = Modifier.padding(vertical = 16.dp)
+        )
+        return
+    }
+
+    val selectedPoint = selectedIndex?.let { sorted.getOrNull(it) }
+    if (selectedPoint != null) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${selectedPoint.date} (${selectedPoint.count} pesanan)",
+                fontSize = 12.sp,
+                color = WarungTextSecondary,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = Formatters.formatRupiah(selectedPoint.revenue),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = WarungRed
+            )
+        }
+    }
+
+    val textMeasurer = rememberTextMeasurer()
+    val maxRevenue = sorted.maxOf { it.revenue }.coerceAtLeast(1)
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(190.dp)
+            .pointerInput(sorted) {
+                detectTapGestures { offset ->
+                    val leftPad = 48.dp.toPx()
+                    val rightPad = 12.dp.toPx()
+                    val chartW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
+                    if (sorted.size == 1) {
+                        selectedIndex = 0
+                    } else {
+                        val stepX = chartW / (sorted.size - 1)
+                        val idx = ((offset.x - leftPad) / stepX).toInt()
+                            .coerceIn(0, sorted.lastIndex)
+                        selectedIndex = idx
+                    }
+                }
+            }
+    ) {
+        val leftPad = 48.dp.toPx()
+        val rightPad = 12.dp.toPx()
+        val topPad = 12.dp.toPx()
+        val bottomPad = 24.dp.toPx()
+        val chartW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
+        val chartH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+
+        val labelStyle = TextStyle(color = WarungTextSecondary, fontSize = 10.sp)
+
+        // Horizontal grid lines + Y-axis labels (0, 50%, 100%)
+        val steps = 2
+        for (i in 0..steps) {
+            val fraction = i.toFloat() / steps
+            val y = topPad + chartH - (fraction * chartH)
+            drawLine(
+                color = Color(0xFFEEF0F3),
+                start = Offset(leftPad, y),
+                end = Offset(leftPad + chartW, y),
+                strokeWidth = 1.dp.toPx()
+            )
+            val yVal = (maxRevenue * fraction).toInt()
+            val yLabel = formatCompactRupiah(yVal)
+            val measured = textMeasurer.measure(yLabel, labelStyle)
+            drawText(
+                textLayoutResult = measured,
+                topLeft = Offset(
+                    x = (leftPad - measured.size.width - 6.dp.toPx()).coerceAtLeast(0f),
+                    y = y - measured.size.height / 2f
+                )
+            )
+        }
+
+        val points = sorted.mapIndexed { index, item ->
+            val x = if (sorted.size == 1) {
+                leftPad + chartW / 2f
+            } else {
+                leftPad + (index.toFloat() / (sorted.size - 1)) * chartW
+            }
+            val y = topPad + chartH - ((item.revenue.toFloat() / maxRevenue.toFloat()) * chartH)
+            Offset(x, y)
+        }
+
+        if (points.size == 1) {
+            val pt = points.first()
+            val barWidth = 44.dp.toPx()
+            val barTop = pt.y
+            val barBottom = topPad + chartH
+            val barHeight = (barBottom - barTop).coerceAtLeast(4.dp.toPx())
+            drawRoundRect(
+                color = WarungRed,
+                topLeft = Offset(pt.x - barWidth / 2f, barTop),
+                size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx())
+            )
+            val shortDate = formatShortDate(sorted.first().date)
+            val measured = textMeasurer.measure(shortDate, labelStyle)
+            drawText(
+                textLayoutResult = measured,
+                topLeft = Offset(
+                    x = pt.x - measured.size.width / 2f,
+                    y = topPad + chartH + 6.dp.toPx()
+                )
+            )
+            return@Canvas
+        }
+
+        if (points.size > 1) {
+            val baselineY = topPad + chartH
+            val areaPath = Path().apply {
+                moveTo(points.first().x, baselineY)
+                points.forEach { lineTo(it.x, it.y) }
+                lineTo(points.last().x, baselineY)
+                close()
+            }
+            drawPath(
+                path = areaPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        WarungRed.copy(alpha = 0.14f),
+                        Color.Transparent
+                    ),
+                    startY = topPad,
+                    endY = baselineY
+                )
+            )
+
+            val path = Path().apply {
+                moveTo(points.first().x, points.first().y)
+                for (i in 1 until points.size) {
+                    lineTo(points[i].x, points[i].y)
+                }
+            }
+            drawPath(
+                path = path,
+                color = WarungRed,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+
+        // Data points & X-axis labels
+        val labelStep = if (sorted.size <= 5) 1 else (sorted.size / 4).coerceAtLeast(1)
+        points.forEachIndexed { index, pt ->
+            val isSelected = selectedIndex == index
+            drawCircle(
+                color = WarungRed,
+                radius = if (isSelected) 5.dp.toPx() else 3.5.dp.toPx(),
+                center = pt
+            )
+            if (isSelected) {
+                drawCircle(
+                    color = Color.White,
+                    radius = 2.dp.toPx(),
+                    center = pt
+                )
+            }
+
+            if (index == 0 || index == points.lastIndex || index % labelStep == 0) {
+                val shortDate = formatShortDate(sorted[index].date)
+                val measured = textMeasurer.measure(shortDate, labelStyle)
+                val xPos = (pt.x - measured.size.width / 2f)
+                    .coerceIn(leftPad, size.width - measured.size.width)
+                drawText(
+                    textLayoutResult = measured,
+                    topLeft = Offset(x = xPos, y = topPad + chartH + 6.dp.toPx())
+                )
+            }
+        }
+    }
+}
+
+private fun formatCompactRupiah(amount: Int): String {
+    return when {
+        amount >= 1_000_000 -> {
+            val jt = amount / 1_000_000f
+            if (jt % 1f == 0f) "${jt.toInt()}jt" else String.format(java.util.Locale.US, "%.1fjt", jt)
+        }
+        amount >= 1_000 -> "${amount / 1_000}rb"
+        else -> amount.toString()
+    }
+}
+
+private fun formatShortDate(isoDate: String): String {
+    val parts = isoDate.split("-")
+    return if (parts.size == 3) "${parts[2]}/${parts[1]}" else isoDate
 }
 
 @Composable

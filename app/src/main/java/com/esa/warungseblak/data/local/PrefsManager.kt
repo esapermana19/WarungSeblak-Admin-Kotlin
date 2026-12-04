@@ -37,6 +37,14 @@ class PrefsManager(context: Context) {
         prefs.edit().putInt(KEY_REMINDER_INTERVAL_MINUTES, valid).apply()
     }
 
+    fun getStoreName(): String =
+        prefs.getString(KEY_STORE_NAME, "Warung Seblak")?.trim().orEmpty().ifBlank { "Warung Seblak" }
+
+    fun saveStoreName(name: String) {
+        val clean = name.trim().ifBlank { "Warung Seblak" }
+        prefs.edit().putString(KEY_STORE_NAME, clean).apply()
+    }
+
     fun saveSession(apiUrl: String, pin: String) {
         prefs.edit()
             .putString(KEY_API_URL, apiUrl.trim())
@@ -56,5 +64,6 @@ class PrefsManager(context: Context) {
         private const val KEY_PIN = "admin_pin"
         private const val KEY_IS_STORE_OPEN = "is_store_open"
         private const val KEY_REMINDER_INTERVAL_MINUTES = "reminder_interval_minutes"
+        private const val KEY_STORE_NAME = "store_name"
     }
 }

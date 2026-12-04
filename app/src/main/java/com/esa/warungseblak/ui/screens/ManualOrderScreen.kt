@@ -176,7 +176,7 @@ fun ManualOrderScreen(
                                 containerColor = WarungRed,
                                 contentColor = Color.White
                             ),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier.height(46.dp)
                         ) {
                             if (state.isSubmitting) {

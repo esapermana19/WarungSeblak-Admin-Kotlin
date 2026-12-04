@@ -46,6 +46,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             val result = app.apiClient.getAdminSettings(url, pin)
             result.fold(
                 onSuccess = { data ->
+                    app.prefsManager.saveStoreName(data.store_name)
                     val isOpenBool = data.is_open != "false"
                     app.prefsManager.setStoreOpen(isOpenBool)
                     if (!isOpenBool) {
@@ -136,6 +137,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             )
             result.fold(
                 onSuccess = {
+                    app.prefsManager.saveStoreName(storeName)
                     app.prefsManager.setApiUrl(targetUrl)
                     if (pinToSend != null) {
                         app.prefsManager.setPin(pinToSend)

@@ -201,6 +201,39 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun markOrdersCompleted(trxIds: Set<String>, onDone: () -> Unit) {
+        if (trxIds.isEmpty()) return
+        val url = app.prefsManager.getApiUrl()
+        val pin = app.prefsManager.getPin()
+        if (url.isBlank() || pin.isBlank()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            var firstError: String? = null
+            trxIds.forEach { trxId ->
+                val res = app.apiClient.updateOrderStatus(
+                    url,
+                    pin,
+                    trxId,
+                    ContractConstants.STATUS_SELESAI
+                )
+                if (res.isSuccess) {
+                    WorkManager.getInstance(app).cancelUniqueWork("reminder_$trxId")
+                } else if (firstError == null) {
+                    firstError = res.exceptionOrNull()?.message
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    isSubmitting = false,
+                    errorMessage = firstError
+                )
+            }
+            refreshOrders()
+            onDone()
+        }
+    }
+
     fun loadMenuForKasir() {
         val url = app.prefsManager.getApiUrl()
         val pin = app.prefsManager.getPin()

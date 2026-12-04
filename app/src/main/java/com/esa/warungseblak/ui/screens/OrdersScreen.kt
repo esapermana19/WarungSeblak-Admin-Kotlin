@@ -25,10 +25,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeliveryDining
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,6 +44,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -103,12 +109,21 @@ fun OrdersScreen(
     }
 
     val filters = listOf("Semua") + ContractConstants.ORDER_STATUSES
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
 
     val filteredOrders = if (state.statusFilter == "Semua") {
         state.orders
     } else {
         state.orders.filter { it.status == state.statusFilter }
     }
+    val selectableIds = filteredOrders
+        .filter {
+            it.status != ContractConstants.STATUS_SELESAI &&
+                it.status != ContractConstants.STATUS_DIBATALKAN
+        }
+        .map { it.trx_id }
+        .toSet()
 
     Column(
         modifier = Modifier
@@ -154,8 +169,8 @@ fun OrdersScreen(
                             containerColor = WarungRed,
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
@@ -245,39 +260,150 @@ fun OrdersScreen(
             )
         }
 
-        if (!state.isLoading && filteredOrders.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyStateView(
-                    title = "Belum ada pesanan",
-                    subtitle = if (state.statusFilter == "Semua") {
-                        "Pesanan dari Web Pelanggan atau Kasir akan muncul di sini."
-                    } else {
-                        "Tidak ada pesanan dengan status ${state.statusFilter}."
-                    },
-                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                    actionLabel = "Muat Ulang",
-                    onAction = { viewModel.refreshOrders() }
+        if (!selectionMode && selectableIds.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Daftar Pesanan (${filteredOrders.size})",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = WarungTextSecondary,
+                    modifier = Modifier.weight(1f)
                 )
-            }
-        } else {
-            val listState = rememberLazyListState()
-            val topTrxId = filteredOrders.firstOrNull()?.trx_id
-            LaunchedEffect(topTrxId) {
-                if (topTrxId != null && listState.firstVisibleItemIndex <= 2) {
-                    listState.animateScrollToItem(0)
+                OutlinedButton(
+                    onClick = {
+                        selectionMode = true
+                        selectedIds = emptySet()
+                    },
+                    border = BorderStroke(1.dp, WarungBorder),
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "Pilih",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = WarungTextPrimary
+                    )
                 }
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        }
+
+        if (selectionMode) {
+            val allSelected = selectableIds.isNotEmpty() && selectedIds.containsAll(selectableIds)
+            Surface(
+                color = WarungSurface,
+                border = BorderStroke(1.dp, WarungBorder),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                items(filteredOrders, key = { it.trx_id }) { order ->
-                    OrderListItem(
-                        order = order,
-                        onClick = { viewModel.selectOrder(order) }
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = {
+                            selectionMode = false
+                            selectedIds = emptySet()
+                        }
+                    ) {
+                        Text("Batal", color = WarungTextSecondary, fontSize = 13.sp)
+                    }
+                    TextButton(
+                        onClick = {
+                            selectedIds = if (allSelected) emptySet() else selectableIds
+                        }
+                    ) {
+                        Text(
+                            text = if (allSelected) "Batal Semua" else "Pilih Semua",
+                            color = WarungTextPrimary,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    Button(
+                        onClick = {
+                            viewModel.markOrdersCompleted(selectedIds) {
+                                selectionMode = false
+                                selectedIds = emptySet()
+                            }
+                        },
+                        enabled = selectedIds.isNotEmpty() && !state.isSubmitting,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = WarungRed,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "Selesai (${selectedIds.size})",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+
+        PullToRefreshBox(
+            isRefreshing = state.isLoading,
+            onRefresh = { viewModel.refreshOrders() },
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (!state.isLoading && filteredOrders.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyStateView(
+                        title = "Belum ada pesanan",
+                        subtitle = if (state.statusFilter == "Semua") {
+                            "Pesanan dari Web Pelanggan atau Kasir akan muncul di sini."
+                        } else {
+                            "Tidak ada pesanan dengan status ${state.statusFilter}."
+                        },
+                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                        actionLabel = "Muat Ulang",
+                        onAction = { viewModel.refreshOrders() }
                     )
+                }
+            } else {
+                val listState = rememberLazyListState()
+                val topTrxId = filteredOrders.firstOrNull()?.trx_id
+                LaunchedEffect(topTrxId) {
+                    if (topTrxId != null && listState.firstVisibleItemIndex <= 2) {
+                        listState.animateScrollToItem(0)
+                    }
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filteredOrders, key = { it.trx_id }) { order ->
+                        val canSelect = order.status != ContractConstants.STATUS_SELESAI &&
+                            order.status != ContractConstants.STATUS_DIBATALKAN
+                        val isChecked = order.trx_id in selectedIds
+                        OrderListItem(
+                            order = order,
+                            selectionMode = selectionMode,
+                            canSelect = canSelect,
+                            isChecked = isChecked,
+                            onToggleSelect = {
+                                selectedIds = if (isChecked) {
+                                    selectedIds - order.trx_id
+                                } else {
+                                    selectedIds + order.trx_id
+                                }
+                            },
+                            onClick = { viewModel.selectOrder(order) }
+                        )
+                    }
                 }
             }
         }
@@ -306,78 +432,104 @@ fun OrdersScreen(
 @Composable
 private fun OrderListItem(
     order: Transaction,
+    selectionMode: Boolean,
+    canSelect: Boolean,
+    isChecked: Boolean,
+    onToggleSelect: () -> Unit,
     onClick: () -> Unit
 ) {
-    FlatCard(onClick = onClick) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = order.trx_id,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = WarungTextSecondary,
-                    modifier = Modifier.weight(1f)
+    val typeIcon = when (order.order_type) {
+        "Delivery" -> Icons.Outlined.DeliveryDining
+        "Takeaway" -> Icons.Outlined.ShoppingBag
+        else -> Icons.Outlined.Restaurant
+    }
+    val timeOnly = order.created_at.substringAfter(" ", order.created_at).take(5)
+
+    FlatCard(
+        onClick = {
+            if (selectionMode) {
+                if (canSelect) onToggleSelect()
+            } else {
+                onClick()
+            }
+        }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selectionMode && canSelect) {
+                Checkbox(
+                    checked = isChecked,
+                    onCheckedChange = { onToggleSelect() },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = WarungRed,
+                        checkmarkColor = Color.White
+                    )
                 )
-                StatusBadge(status = order.status)
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(
+                        color = com.esa.warungseblak.ui.theme.WarungRedLight,
+                        shape = RoundedCornerShape(12.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = typeIcon,
+                    contentDescription = order.order_type,
+                    tint = WarungRed,
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = order.customer_name.ifBlank { "Pelanggan" },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = WarungTextPrimary,
-                    modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${order.order_type} \u2022 ${order.source}",
+                    text = "${order.order_type} \u2022 $timeOnly \u2022 ${order.source}",
                     fontSize = 12.sp,
-                    color = WarungTextSecondary
-                )
-            }
-
-            if (order.items_summary.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = order.items_summary,
-                    fontSize = 13.sp,
                     color = WarungTextSecondary,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (order.items_summary.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = order.items_summary,
+                        fontSize = 12.sp,
+                        color = WarungTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = WarungBorder, thickness = 1.dp)
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = order.created_at,
-                    fontSize = 11.sp,
-                    color = WarungTextSecondary,
-                    modifier = Modifier.weight(1f)
-                )
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = Formatters.formatRupiah(order.total),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = WarungRed
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = WarungTextPrimary
                 )
+                Spacer(modifier = Modifier.height(6.dp))
+                StatusBadge(status = order.status)
             }
         }
     }

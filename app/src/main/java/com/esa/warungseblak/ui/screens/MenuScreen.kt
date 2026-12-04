@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,6 +63,7 @@ import com.esa.warungseblak.ui.theme.WarungTextSecondary
 import com.esa.warungseblak.ui.viewmodel.MenuViewModel
 import com.esa.warungseblak.util.Formatters
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun MenuScreen(
     viewModel: MenuViewModel,
@@ -122,8 +124,8 @@ fun MenuScreen(
                             containerColor = WarungRed,
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
@@ -146,6 +148,7 @@ fun MenuScreen(
                             tint = WarungTextSecondary
                         )
                     },
+                    shape = RoundedCornerShape(14.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -186,28 +189,34 @@ fun MenuScreen(
             )
         }
 
-        if (!state.isLoading && filteredItems.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyStateView(
-                    title = "Menu tidak ditemukan",
-                    subtitle = "Coba ubah kata kunci pencarian atau tambah menu baru.",
-                    icon = Icons.Outlined.Fastfood,
-                    actionLabel = "Tambah Menu",
-                    onAction = onAddMenu
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(filteredItems, key = { it.id }) { item ->
-                    MenuItemCard(
-                        item = item,
-                        onClick = { onEditMenu(item) },
-                        onToggleStock = { viewModel.toggleStock(item) }
+        PullToRefreshBox(
+            isRefreshing = state.isLoading,
+            onRefresh = { viewModel.loadMenu() },
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (!state.isLoading && filteredItems.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyStateView(
+                        title = "Menu tidak ditemukan",
+                        subtitle = "Coba ubah kata kunci pencarian atau tambah menu baru.",
+                        icon = Icons.Outlined.Fastfood,
+                        actionLabel = "Tambah Menu",
+                        onAction = onAddMenu
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filteredItems, key = { it.id }) { item ->
+                        MenuItemCard(
+                            item = item,
+                            onClick = { onEditMenu(item) },
+                            onToggleStock = { viewModel.toggleStock(item) }
+                        )
+                    }
                 }
             }
         }
@@ -232,10 +241,10 @@ private fun MenuItemCard(
             val imageModel = resolveMenuImageModel(item.img)
             Box(
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(WarungBg)
-                    .border(1.dp, WarungBorder, RoundedCornerShape(6.dp)),
+                    .border(1.dp, WarungBorder, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 if (imageModel != null) {

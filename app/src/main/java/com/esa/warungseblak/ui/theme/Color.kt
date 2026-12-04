@@ -3,11 +3,12 @@ package com.esa.warungseblak.ui.theme
 import androidx.compose.ui.graphics.Color
 
 val WarungRed = Color(0xFFAB0E0E)
-val WarungRedLight = Color(0xFFFEE2E2)
-val WarungBg = Color(0xFFF8F9FA)
+val WarungRedLight = Color(0xFFFDF2F2)
+val WarungBg = Color(0xFFF7F8FA)
 val WarungSurface = Color(0xFFFFFFFF)
-val WarungBorder = Color(0xFFE5E7EB)
-val WarungTextPrimary = Color(0xFF1F2937)
+val WarungBorder = Color(0xFFECEEF2)
+val WarungDivider = Color(0xFFF1F3F5)
+val WarungTextPrimary = Color(0xFF111827)
 val WarungTextSecondary = Color(0xFF6B7280)
 
 // Status badge pastel colors

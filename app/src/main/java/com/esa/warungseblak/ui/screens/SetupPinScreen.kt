@@ -165,7 +165,7 @@ fun SetupPinScreen(
                         containerColor = WarungRed,
                         contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)

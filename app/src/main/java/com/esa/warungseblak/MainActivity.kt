@@ -20,6 +20,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.esa.warungseblak.fcm.OrderMessagingService
 import com.esa.warungseblak.ui.screens.MainScaffold
 import com.esa.warungseblak.ui.screens.SetupPinScreen
+import com.esa.warungseblak.ui.screens.SplashScreen
 import com.esa.warungseblak.ui.theme.WarungSeblakTheme
 
 class MainActivity : ComponentActivity() {
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             WarungSeblakTheme(dynamicColor = false) {
+                var showSplash by remember { mutableStateOf(true) }
                 var isLoggedIn by remember { mutableStateOf(app.prefsManager.isLoggedIn()) }
 
                 val permissionLauncher = rememberLauncherForActivityResult(
@@ -63,7 +65,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                if (isLoggedIn) {
+                if (showSplash) {
+                    SplashScreen(
+                        onFinished = { showSplash = false }
+                    )
+                } else if (isLoggedIn) {
                     MainScaffold(
                         deepLinkTrxId = deepLinkTrxId,
                         onDeepLinkConsumed = { deepLinkTrxId = null },
