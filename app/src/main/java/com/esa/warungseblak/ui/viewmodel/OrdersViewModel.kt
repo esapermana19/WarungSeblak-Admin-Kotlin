@@ -256,6 +256,7 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
         kuah: String,
         items: List<CreateOrderItem>,
         notes: String,
+        customerWa: String = "",
         onSuccess: (String) -> Unit
     ) {
         val url = app.prefsManager.getApiUrl()
@@ -270,7 +271,8 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
                 kuah = kuah,
                 items = items,
                 notes = notes.trim(),
-                source = ContractConstants.SOURCE_KASIR
+                source = ContractConstants.SOURCE_KASIR,
+                customer_wa = customerWa.trim()
             )
             val result = app.apiClient.createOrder(url, request)
             result.fold(

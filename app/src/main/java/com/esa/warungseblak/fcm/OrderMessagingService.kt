@@ -39,7 +39,8 @@ class OrderMessagingService : FirebaseMessagingService() {
         val data = remoteMessage.data
         Log.i(TAG, "onMessageReceived from=${remoteMessage.from} data=$data")
 
-        if (data["type"] != "NEW_ORDER") return
+        val type = data["type"]
+        if (type != "NEW_ORDER" && type != "ORDER_UPDATED") return
 
         val trxId = data["trx_id"].orEmpty()
         val customerName = data["customer_name"].orEmpty().ifBlank { "Pelanggan" }
@@ -54,6 +55,25 @@ class OrderMessagingService : FirebaseMessagingService() {
         }
 
         app?.emitNewOrder(trxId)
+
+        if (type == "ORDER_UPDATED") {
+            OrderSpeaker.speak(
+                applicationContext,
+                "Tambahan menu untuk pesanan atas nama $customerName"
+            )
+            notifyOrder(
+                context = this,
+                app = app,
+                trxId = trxId,
+                customerName = customerName,
+                orderType = orderType,
+                total = totalInt,
+                itemsSummary = itemsSummary,
+                customTitle = "Tambahan Menu - $customerName"
+            )
+            return
+        }
+
         val shouldAnnounce = app?.markOrderAnnouncedIfNew(trxId) ?: true
         if (shouldAnnounce) {
             OrderSpeaker.speak(applicationContext, "Pesanan baru atas nama $customerName")
@@ -119,7 +139,8 @@ class OrderMessagingService : FirebaseMessagingService() {
             customerName: String,
             orderType: String,
             total: Int,
-            itemsSummary: String
+            itemsSummary: String,
+            customTitle: String? = null
         ) {
             app?.createOrdersNotificationChannel()
 
@@ -159,7 +180,7 @@ class OrderMessagingService : FirebaseMessagingService() {
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             val notification = NotificationCompat.Builder(context, WarungApp.CHANNEL_ORDERS_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("Pesanan Baru - $customerName")
+                .setContentTitle(customTitle ?: "Pesanan Baru - $customerName")
                 .setContentText(contentText)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)

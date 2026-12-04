@@ -41,7 +41,8 @@ data class Transaction(
     val notes: String = "",
     val status: String = "Menunggu",
     val source: String = "Web",
-    val updated_at: String = ""
+    val updated_at: String = "",
+    val customer_wa: String = ""
 )
 
 data class CreateOrderItem(
@@ -57,7 +58,8 @@ data class CreateOrderRequest(
     val kuah: String,
     val items: List<CreateOrderItem>,
     val notes: String,
-    val source: String = "Kasir"
+    val source: String = "Kasir",
+    val customer_wa: String = ""
 )
 
 data class CreateOrderResult(

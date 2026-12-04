@@ -1,5 +1,8 @@
 package com.esa.warungseblak.util
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import com.esa.warungseblak.data.model.TransactionItem
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -53,5 +56,33 @@ object Formatters {
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    fun formatWaNumber62(raw: String): String {
+        val digits = raw.filter { it.isDigit() }
+        return when {
+            digits.startsWith("62") -> digits
+            digits.startsWith("0") -> "62${digits.drop(1)}"
+            digits.isNotBlank() -> "62$digits"
+            else -> ""
+        }
+    }
+
+    fun openWhatsAppConfirmation(
+        context: Context,
+        customerWa: String,
+        customerName: String,
+        trxId: String,
+        total: Int
+    ) {
+        val wa62 = formatWaNumber62(customerWa)
+        if (wa62.isBlank()) return
+        val name = customerName.ifBlank { "Kak" }
+        val message = "Halo Kak $name, konfirmasi pesanan Warung Seblak ($trxId) sejumlah ${formatRupiah(total)}. Apakah pesanan siap diproses?"
+        val url = "https://wa.me/$wa62?text=${Uri.encode(message)}"
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
     }
 }

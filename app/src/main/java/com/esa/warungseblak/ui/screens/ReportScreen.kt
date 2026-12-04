@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.DateRange
@@ -39,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -657,6 +659,36 @@ fun ReportScreen(viewModel: ReportViewModel) {
                             ReportDetailRow("Catatan", txDetail.notes)
                         }
                         ReportDetailRow("Waktu", txDetail.created_at)
+                        if (txDetail.customer_wa.isNotBlank()) {
+                            ReportDetailRow("WhatsApp", txDetail.customer_wa)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    Formatters.openWhatsAppConfirmation(
+                                        context = context,
+                                        customerWa = txDetail.customer_wa,
+                                        customerName = txDetail.customer_name,
+                                        trxId = txDetail.trx_id,
+                                        total = txDetail.total
+                                    )
+                                },
+                                border = BorderStroke(1.dp, WarungBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = WarungTextPrimary
+                                ),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Chat,
+                                    contentDescription = null,
+                                    tint = WarungRed,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Chat WA", fontWeight = FontWeight.Medium)
+                            }
+                        }
                     }
                 }
 

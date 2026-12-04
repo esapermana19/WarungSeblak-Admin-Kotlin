@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.esa.warungseblak.data.model.ContractConstants
@@ -75,6 +77,7 @@ fun ManualOrderScreen(
     }
 
     var customerName by remember { mutableStateOf("") }
+    var customerWa by remember { mutableStateOf("") }
     var orderType by remember { mutableStateOf(ContractConstants.ORDER_TYPES.first()) }
     var level by remember { mutableStateOf("1") }
     var kuah by remember { mutableStateOf(ContractConstants.KUAH_OPTIONS.first()) }
@@ -163,11 +166,13 @@ fun ManualOrderScreen(
 
                                 viewModel.createManualOrder(
                                     customerName = customerName,
+                                    customerWa = customerWa,
                                     orderType = orderType,
                                     level = finalLevel,
                                     kuah = finalKuah,
                                     items = itemsPayload,
                                     notes = notes,
+                                    customerWa = customerWa,
                                     onSuccess = { onBack() }
                                 )
                             },
@@ -215,6 +220,28 @@ fun ManualOrderScreen(
                         onValueChange = { customerName = it },
                         label = { Text("Nama Pelanggan") },
                         singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedTextField(
+                        value = customerWa,
+                        onValueChange = { customerWa = it.filter { ch -> ch.isDigit() || ch == '+' } },
+                        label = { Text("Nomor WhatsApp (Opsional)") },
+                        placeholder = { Text("Contoh: 08123456789") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = customerWa,
+                        onValueChange = { customerWa = it.filter { ch -> ch.isDigit() || ch == '+' } },
+                        label = { Text("Nomor WhatsApp (Opsional)") },
+                        placeholder = { Text("Contoh: 08123456789") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier.fillMaxWidth()
                     )
 

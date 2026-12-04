@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
@@ -57,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -542,6 +544,7 @@ private fun OrderDetailSheetContent(
     onUpdateStatus: (String) -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
     val parsedItems = Formatters.parseItemsJson(order.items_json)
 
     Column(
@@ -582,6 +585,34 @@ private fun OrderDetailSheetContent(
                     DetailRow("Catatan", order.notes)
                 }
                 DetailRow("Waktu Masuk", order.created_at)
+                if (order.customer_wa.isNotBlank()) {
+                    DetailRow("WhatsApp", order.customer_wa)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            Formatters.openWhatsAppConfirmation(
+                                context = context,
+                                customerWa = order.customer_wa,
+                                customerName = order.customer_name,
+                                trxId = order.trx_id,
+                                total = order.total
+                            )
+                        },
+                        border = BorderStroke(1.dp, WarungBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = WarungTextPrimary),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Chat,
+                            contentDescription = null,
+                            tint = WarungRed,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Chat WA", fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
 
