@@ -1,5 +1,6 @@
 package com.esa.warungseblak.ui.screens
 
+import android.app.TimePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -220,16 +221,59 @@ fun SettingsScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
-                                OutlinedTextField(
-                                    value = openHours,
-                                    onValueChange = {
-                                        openHours = it
-                                        viewModel.clearMessages()
-                                    },
-                                    label = { Text("Jam Buka (Contoh: 10:00 - 21:00)") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
+                                Text(
+                                    text = "Jam Operasional",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = WarungTextPrimary
                                 )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val timeParts = openHours.split("-").map { it.trim() }
+                                val openTimeStr = timeParts.getOrNull(0)?.takeIf { it.contains(":") } ?: "10:00"
+                                val closeTimeStr = timeParts.getOrNull(1)?.takeIf { it.contains(":") } ?: "21:00"
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    TimePickerFieldButton(
+                                        label = "Jam Buka",
+                                        time = openTimeStr,
+                                        onClick = {
+                                            val (h, m) = parseHourMinute(openTimeStr, 10, 0)
+                                            TimePickerDialog(
+                                                context,
+                                                { _, hour, minute ->
+                                                    val newOpen = String.format(java.util.Locale.US, "%02d:%02d", hour, minute)
+                                                    openHours = "$newOpen - $closeTimeStr"
+                                                    viewModel.clearMessages()
+                                                },
+                                                h,
+                                                m,
+                                                true
+                                            ).show()
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TimePickerFieldButton(
+                                        label = "Jam Tutup",
+                                        time = closeTimeStr,
+                                        onClick = {
+                                            val (h, m) = parseHourMinute(closeTimeStr, 21, 0)
+                                            TimePickerDialog(
+                                                context,
+                                                { _, hour, minute ->
+                                                    val newClose = String.format(java.util.Locale.US, "%02d:%02d", hour, minute)
+                                                    openHours = "$openTimeStr - $newClose"
+                                                    viewModel.clearMessages()
+                                                },
+                                                h,
+                                                m,
+                                                true
+                                            ).show()
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 OutlinedTextField(
                                     value = deliveryNote,
@@ -747,4 +791,38 @@ private fun SettingsSuccessBanner(message: String) {
             )
         }
     }
+}
+
+@Composable
+private fun TimePickerFieldButton(
+    label: String,
+    time: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = WarungBg,
+        border = BorderStroke(1.dp, WarungBorder),
+        shadowElevation = 0.dp
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(text = label, fontSize = 11.sp, color = WarungTextSecondary)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = time,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = WarungTextPrimary
+            )
+        }
+    }
+}
+
+private fun parseHourMinute(timeStr: String, defaultHour: Int, defaultMin: Int): Pair<Int, Int> {
+    val parts = timeStr.split(":")
+    val h = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: defaultHour
+    val m = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: defaultMin
+    return h to m
 }

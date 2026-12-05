@@ -669,7 +669,9 @@ fun ReportScreen(viewModel: ReportViewModel) {
                                         customerWa = txDetail.customer_wa,
                                         customerName = txDetail.customer_name,
                                         trxId = txDetail.trx_id,
-                                        total = txDetail.total
+                                        total = txDetail.total,
+                                        status = txDetail.status,
+                                        orderType = txDetail.order_type
                                     )
                                 },
                                 border = BorderStroke(1.dp, WarungBorder),

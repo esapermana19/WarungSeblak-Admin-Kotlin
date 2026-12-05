@@ -73,6 +73,7 @@ class StoreMonitorService : Service() {
 
     private fun startMonitoringLoop(app: WarungApp) {
         monitorJob = serviceScope.launch {
+            var pollCount = 0
             while (isActive) {
                 if (!app.prefsManager.isLoggedIn() || !app.prefsManager.isStoreOpen()) {
                     stopSelf()
@@ -83,6 +84,20 @@ class StoreMonitorService : Service() {
                     val url = app.prefsManager.getApiUrl()
                     val pin = app.prefsManager.getPin()
                     if (url.isNotBlank() && pin.isNotBlank()) {
+                        if (pollCount % 10 == 0) {
+                            val settingsRes = app.apiClient.getAdminSettings(url, pin)
+                            val serverOpen = settingsRes.getOrNull()?.is_open
+                            if (serverOpen == "false") {
+                                Log.i(TAG, "Server is_open=false; stopping StoreMonitorService")
+                                app.prefsManager.setStoreOpen(false)
+                                app.unsubscribeOrdersTopic()
+                                androidx.work.WorkManager.getInstance(applicationContext).cancelAllWork()
+                                stopSelf()
+                                break
+                            }
+                        }
+                        pollCount++
+
                         val today = Formatters.todayIsoDate()
                         val result = app.apiClient.getTransactions(url, pin, today, today)
                         result.onSuccess { list ->

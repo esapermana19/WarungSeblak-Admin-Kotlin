@@ -595,7 +595,9 @@ private fun OrderDetailSheetContent(
                                 customerWa = order.customer_wa,
                                 customerName = order.customer_name,
                                 trxId = order.trx_id,
-                                total = order.total
+                                total = order.total,
+                                status = order.status,
+                                orderType = order.order_type
                             )
                         },
                         border = BorderStroke(1.dp, WarungBorder),

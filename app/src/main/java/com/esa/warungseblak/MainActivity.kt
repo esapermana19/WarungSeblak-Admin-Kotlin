@@ -46,11 +46,21 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(isLoggedIn) {
                     if (isLoggedIn) {
+                        val url = app.prefsManager.getApiUrl()
+                        val pin = app.prefsManager.getPin()
+                        if (url.isNotBlank() && pin.isNotBlank()) {
+                            app.apiClient.getAdminSettings(url, pin).onSuccess { settings ->
+                                val isOpen = settings.is_open != "false"
+                                app.prefsManager.setStoreOpen(isOpen)
+                            }
+                        }
+
                         if (app.prefsManager.isStoreOpen()) {
                             app.subscribeOrdersTopic()
                             app.startStoreMonitorService()
                         } else {
                             app.unsubscribeOrdersTopic()
+                            androidx.work.WorkManager.getInstance(this@MainActivity).cancelAllWork()
                             app.stopStoreMonitorService()
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

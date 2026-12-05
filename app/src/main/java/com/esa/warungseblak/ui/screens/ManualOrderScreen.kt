@@ -166,7 +166,6 @@ fun ManualOrderScreen(
 
                                 viewModel.createManualOrder(
                                     customerName = customerName,
-                                    customerWa = customerWa,
                                     orderType = orderType,
                                     level = finalLevel,
                                     kuah = finalKuah,

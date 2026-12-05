@@ -2,3 +2,9 @@
 -keep class com.esa.warungseblak.data.model.** { *; }
 -keepattributes Signature
 -keepattributes *Annotation*
+
+# Keep WorkManager & RoomDatabase_Impl constructors from R8 shrinking
+-keep class androidx.work.** { *; }
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class *
+-dontwarn androidx.room.**

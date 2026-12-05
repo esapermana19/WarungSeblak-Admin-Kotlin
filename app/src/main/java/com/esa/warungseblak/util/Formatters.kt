@@ -3,6 +3,7 @@ package com.esa.warungseblak.util
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.esa.warungseblak.data.model.ContractConstants
 import com.esa.warungseblak.data.model.TransactionItem
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -73,16 +74,35 @@ object Formatters {
         customerWa: String,
         customerName: String,
         trxId: String,
-        total: Int
+        total: Int,
+        status: String = ContractConstants.STATUS_MENUNGGU,
+        orderType: String = "Dine-in"
     ) {
         val wa62 = formatWaNumber62(customerWa)
         if (wa62.isBlank()) return
         val name = customerName.ifBlank { "Kak" }
-        val message = "Halo Kak $name, konfirmasi pesanan Warung Seblak ($trxId) sejumlah ${formatRupiah(total)}. Apakah pesanan siap diproses?"
+        val totalText = formatRupiah(total)
+        val message = when (status) {
+            ContractConstants.STATUS_MENUNGGU ->
+                "Halo Kak $name, konfirmasi pesanan Warung Seblak ($trxId) sejumlah $totalText. Apakah pesanan siap diproses?"
+            ContractConstants.STATUS_DIPROSES ->
+                "Halo Kak $name, pesanan Warung Seblak ($trxId) sejumlah $totalText sedang diproses."
+            ContractConstants.STATUS_SELESAI ->
+                if (orderType.equals("Delivery", ignoreCase = true)) {
+                    "Halo Kak $name, pesanan Warung Seblak ($trxId) sejumlah $totalText sudah selesai dan siap diantarkan."
+                } else {
+                    "Halo Kak $name, pesanan Warung Seblak ($trxId) sejumlah $totalText sudah siap."
+                }
+            else ->
+                "Halo Kak $name, informasi pesanan Warung Seblak ($trxId) sejumlah $totalText."
+        }
         val url = "https://wa.me/$wa62?text=${Uri.encode(message)}"
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+        }
     }
 }
