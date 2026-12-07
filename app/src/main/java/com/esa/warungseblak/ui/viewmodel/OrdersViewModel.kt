@@ -19,9 +19,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+data class KasirDraft(
+    val id: Long = System.currentTimeMillis(),
+    val customerName: String = "",
+    val customerWa: String = "",
+    val orderType: String = ContractConstants.ORDER_TYPES.first(),
+    val level: String = "1",
+    val kuah: String = ContractConstants.KUAH_OPTIONS.first(),
+    val notes: String = "",
+    val quantities: Map<String, Int> = emptyMap()
+)
+
 data class OrdersUiState(
     val orders: List<Transaction> = emptyList(),
     val menuItems: List<MenuItem> = emptyList(),
+    val kasirDrafts: List<KasirDraft> = emptyList(),
     val statusFilter: String = "Semua",
     val startDate: String = Formatters.todayIsoDate(),
     val endDate: String = Formatters.todayIsoDate(),
@@ -71,6 +83,24 @@ class OrdersViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearBanner() {
         _uiState.update { it.copy(bannerMessage = null) }
+    }
+
+    fun saveKasirDraft(draft: KasirDraft) {
+        _uiState.update { state ->
+            val exists = state.kasirDrafts.any { it.id == draft.id }
+            val updated = if (exists) {
+                state.kasirDrafts.map { if (it.id == draft.id) draft else it }
+            } else {
+                state.kasirDrafts + draft
+            }
+            state.copy(kasirDrafts = updated)
+        }
+    }
+
+    fun removeKasirDraft(draftId: Long) {
+        _uiState.update { state ->
+            state.copy(kasirDrafts = state.kasirDrafts.filterNot { it.id == draftId })
+        }
     }
 
     fun openOrderByTrxId(trxId: String) {

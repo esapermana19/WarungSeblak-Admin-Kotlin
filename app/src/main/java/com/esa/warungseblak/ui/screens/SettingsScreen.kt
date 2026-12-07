@@ -87,7 +87,6 @@ import com.esa.warungseblak.ui.viewmodel.SettingsViewModel
 private enum class SettingsDetailPage(val title: String) {
     STORE_INFO("Informasi Warung"),
     NOTIFICATIONS("Notifikasi & Pengingat"),
-    SECURITY_PIN("Keamanan (PIN Admin)"),
     SERVER_URL("Koneksi Server (Apps Script)")
 }
 
@@ -113,7 +112,6 @@ fun SettingsScreen(
     var isStoreOpen by remember { mutableStateOf(app.prefsManager.isStoreOpen()) }
     var reminderInterval by remember { mutableStateOf(app.prefsManager.getReminderIntervalMinutes()) }
     var openHours by remember { mutableStateOf("10:00 - 21:00") }
-    var newPin by remember { mutableStateOf("") }
     var apiUrl by remember { mutableStateOf(state.apiUrl) }
     var isEditingUrl by remember { mutableStateOf(false) }
     var showConfirmUnlockUrlDialog by remember { mutableStateOf(false) }
@@ -123,7 +121,6 @@ fun SettingsScreen(
         waNumber != state.settings.wa_number ||
         deliveryNote != state.settings.delivery_note ||
         openHours != state.settings.open_hours.ifBlank { "10:00 - 21:00" } ||
-        newPin.isNotEmpty() ||
         apiUrl != state.apiUrl
 
     LaunchedEffect(hasUnsavedChanges) {
@@ -297,7 +294,6 @@ fun SettingsScreen(
                                             deliveryNote = deliveryNote,
                                             isOpen = isStoreOpen,
                                             openHours = openHours,
-                                            newPin = newPin,
                                             newApiUrl = apiUrl
                                         )
                                     }
@@ -337,42 +333,6 @@ fun SettingsScreen(
                                     text = "Status FCM: $fcmStatus",
                                     fontSize = 12.sp,
                                     color = WarungTextSecondary
-                                )
-                            }
-
-                            SettingsDetailPage.SECURITY_PIN -> {
-                                OutlinedTextField(
-                                    value = newPin,
-                                    onValueChange = {
-                                        newPin = it.filter { ch -> ch.isDigit() }.take(12)
-                                        viewModel.clearMessages()
-                                    },
-                                    label = { Text("PIN Admin Baru") },
-                                    placeholder = { Text("Masukkan PIN baru (angka)") },
-                                    singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                SaveSettingsButton(
-                                    label = "Simpan PIN Baru",
-                                    isSaving = state.isSaving,
-                                    enabled = newPin.isNotBlank(),
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        viewModel.saveSettings(
-                                            storeName = storeName,
-                                            waNumber = waNumber,
-                                            deliveryNote = deliveryNote,
-                                            isOpen = isStoreOpen,
-                                            openHours = openHours,
-                                            newPin = newPin,
-                                            newApiUrl = apiUrl
-                                        )
-                                        newPin = ""
-                                    }
                                 )
                             }
 
@@ -541,16 +501,6 @@ fun SettingsScreen(
                         )
                         HorizontalDivider(color = WarungDivider, thickness = 1.dp)
                         SettingsMenuRow(
-                            icon = Icons.Outlined.Lock,
-                            title = "Keamanan (PIN Admin)",
-                            subtitle = "Ubah PIN akses aplikasi kasir",
-                            onClick = {
-                                viewModel.clearMessages()
-                                activeDetail = SettingsDetailPage.SECURITY_PIN
-                            }
-                        )
-                        HorizontalDivider(color = WarungDivider, thickness = 1.dp)
-                        SettingsMenuRow(
                             icon = Icons.Outlined.CloudQueue,
                             title = "Koneksi Server (Apps Script)",
                             subtitle = "Atur URL Web App backend",
@@ -654,10 +604,8 @@ fun SettingsScreen(
                                 deliveryNote = deliveryNote,
                                 isOpen = isStoreOpen,
                                 openHours = openHours,
-                                newPin = newPin,
                                 newApiUrl = cleanUrl
                             )
-                            newPin = ""
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = WarungRed,

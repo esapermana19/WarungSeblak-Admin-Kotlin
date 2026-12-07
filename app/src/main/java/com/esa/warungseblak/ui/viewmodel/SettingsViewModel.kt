@@ -88,7 +88,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             deliveryNote = current.delivery_note,
             isOpen = isOpen,
             openHours = current.open_hours,
-            newPin = "",
             newApiUrl = _uiState.value.apiUrl
         )
     }
@@ -99,7 +98,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         deliveryNote: String,
         isOpen: Boolean,
         openHours: String,
-        newPin: String,
         newApiUrl: String
     ) {
         val currentPin = app.prefsManager.getPin()
@@ -124,7 +122,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
-            val pinToSend = newPin.trim().takeIf { it.isNotEmpty() }
             val result = app.apiClient.updateSettings(
                 baseUrl = targetUrl,
                 pin = currentPin,
@@ -133,15 +130,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 deliveryNote = deliveryNote.trim(),
                 isOpen = isOpenStr,
                 openHours = cleanHours,
-                newPin = pinToSend
+                newPin = null
             )
             result.fold(
                 onSuccess = {
                     app.prefsManager.saveStoreName(storeName)
                     app.prefsManager.setApiUrl(targetUrl)
-                    if (pinToSend != null) {
-                        app.prefsManager.setPin(pinToSend)
-                    }
                     _uiState.update {
                         it.copy(
                             settings = it.settings.copy(

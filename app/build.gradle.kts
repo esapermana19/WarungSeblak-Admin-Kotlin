@@ -11,7 +11,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.warungseblak.admin"
+        applicationId = "com.warungseblak.aa.admin"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

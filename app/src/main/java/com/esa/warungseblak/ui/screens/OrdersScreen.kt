@@ -703,7 +703,10 @@ private fun OrderDetailSheetContent(
                 Button(
                     onClick = { onUpdateStatus(ContractConstants.STATUS_DIPROSES) },
                     enabled = !isSubmitting,
-                    colors = ButtonDefaults.buttonColors(containerColor = WarungRed),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFD97706),
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -716,7 +719,10 @@ private fun OrderDetailSheetContent(
                 Button(
                     onClick = { onUpdateStatus(ContractConstants.STATUS_SELESAI) },
                     enabled = !isSubmitting,
-                    colors = ButtonDefaults.buttonColors(containerColor = WarungRed),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WarungTextPrimary,
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
