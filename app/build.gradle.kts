@@ -20,6 +20,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "client"
+    productFlavors {
+        create("warungSeblak") {
+            dimension = "client"
+            applicationId = "com.warungseblak.admin"
+            resValue("string", "app_name", "Warung Seblak")
+            buildConfigField("String", "DEFAULT_API_URL", "\"https://script.google.com/macros/s/AKfycbxIQqZ3BsWhbPPpTL7mloBLZGmzW7DfVRUMP3cx8UP7kGj7AU__zFet2wm5jqrrqXV7bw/exec\"")
+        }
+        create("seblakAA") {
+            dimension = "client"
+            applicationId = "com.warungseblak.aa.admin"
+            resValue("string", "app_name", "Seblak AA Admin")
+            buildConfigField("String", "DEFAULT_API_URL", "\"https://script.google.com/macros/s/AKfycbwu2NxkiFtggc2gtczRNBkgIVLT6u7t1MpA1-W_eVbA5Z-n8gNjyqPSc3PRsUW6NLix/exec\"")
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")
@@ -34,6 +50,8 @@ android {
     }
     buildFeatures {
         compose = true
+        resValues = true
+        buildConfig = true
     }
 }
 

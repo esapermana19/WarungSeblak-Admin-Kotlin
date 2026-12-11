@@ -2,12 +2,15 @@ package com.esa.warungseblak.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.esa.warungseblak.BuildConfig
 
 class PrefsManager(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun getApiUrl(): String = prefs.getString(KEY_API_URL, "")?.trim().orEmpty()
+    fun getApiUrl(): String {
+    return prefs.getString(KEY_API_URL, null)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: BuildConfig.DEFAULT_API_URL}
 
     fun setApiUrl(url: String) {
         prefs.edit().putString(KEY_API_URL, url.trim()).apply()

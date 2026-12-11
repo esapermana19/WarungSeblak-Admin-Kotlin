@@ -82,7 +82,7 @@ fun SetupPinScreen(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Masukkan URL Web App Apps Script dan PIN Admin",
+            text = "Masukkan PIN Admin",
             fontSize = 13.sp,
             color = WarungTextSecondary
         )
@@ -91,19 +91,19 @@ fun SetupPinScreen(
 
         FlatCard {
             Column(modifier = Modifier.padding(16.dp)) {
-                OutlinedTextField(
-                    value = apiUrl,
-                    onValueChange = {
-                        apiUrl = it
-                        errorMessage = null
-                    },
-                    label = { Text("URL Web App Apps Script") },
-                    placeholder = { Text("https://script.google.com/macros/s/.../exec") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+//                OutlinedTextField(
+//                    value = apiUrl,
+//                    onValueChange = {
+//                        apiUrl = it
+//                        errorMessage = null
+//                    },
+//                    label = { Text("URL Web App Apps Script") },
+//                    placeholder = { Text("https://script.google.com/macros/s/.../exec") },
+//                    singleLine = true,
+//                    modifier = Modifier.fillMaxWidth()
+//                )
 
-                Spacer(modifier = Modifier.height(12.dp))
+//                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = pin,
